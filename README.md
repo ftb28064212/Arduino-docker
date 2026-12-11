@@ -2,11 +2,26 @@
 
 A browser-based Arduino simulator that runs in Docker. You build circuits by dragging parts onto a canvas and wiring them, the way Tinkercad Circuits works. You write the sketch in a code editor and run it on an emulated ATmega328P.
 
+![The editor running the Button example: parts palette, circuit canvas, code editor and Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/overview.png)
+
 - **Real firmware.** Sketches are compiled with the official `arduino-cli` and AVR toolchain inside the container. The resulting `.hex` runs instruction by instruction in the browser on [avr8js](https://github.com/wokwi/avr8js), with its timers, PWM, ADC, USART and interrupts.
 - **Electrical simulation.** Wires, breadboard strips and every part are combined into a circuit, and a nodal-analysis solver works out the voltages over time, including capacitors charging and transistors switching. A missing pull-up, a wrong resistor or a backwards LED behaves the way it would on a real bench. Parts that are overloaded (an LED without a resistor, a transistor without a base resistor, a reversed electrolytic capacitor) show a ⚠ warning. While the simulation runs, hover over any pin to read its voltage.
 - **With or without an Arduino.** Circuits powered only by a battery or the bench power supply simulate too.
 - **Drag and drop editor.** Parts come from a palette. Their legs snap into breadboard holes (and into each other), and wires are drawn pin to pin with bend points. You can rotate, duplicate, undo/redo, zoom and pan.
 - **Code editor.** CodeMirror with C++ highlighting. Compiler errors are underlined inline, and there are a Serial Monitor (with input) and a library manager.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![16×2 LCD driven by the LiquidCrystal library](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/lcd.png) | ![A relay module and a solid-state relay switching 12 V LED loads from the bench power supply](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/relays-power-supply.png) |
+| **LCD Hello World:** a 16×2 LCD driven by the LiquidCrystal library. | **Relays & power supply:** a relay module and a solid-state relay switch 12 V loads. |
+| ![Hovering a transistor pin shows its live voltage](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png) | ![A 9 V battery, capacitor and LED with no Arduino](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/capacitor-fade.png) |
+| **Voltage probe:** hover over any pin while simulating to read its voltage. | **No Arduino needed:** a battery charges a capacitor, and the LED fades out as it discharges. |
+| ![The Examples menu](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) | |
+| **Examples:** ready-made circuits to start from. | |
+
+The screenshots live on a separate `screenshots` branch, so cloning the project as shown below does not download them.
 
 ## Quick start
 
@@ -50,10 +65,10 @@ Then **log out and log back in** (or reboot) so the change takes effect.
 This copies the project from GitHub into a new folder called `Arduino-docker`:
 
 ```bash
-git clone -b claude/great-clarke-rh4cim https://github.com/ftb28064212/Arduino-docker.git
+git clone --single-branch -b claude/great-clarke-rh4cim https://github.com/ftb28064212/Arduino-docker.git
 ```
 
-`-b claude/great-clarke-rh4cim` picks the branch the simulator is on. Once it has been merged into `main`, you can leave that part out.
+`-b claude/great-clarke-rh4cim` picks the branch the simulator is on. Once it has been merged into `main`, use `-b main` instead. `--single-branch` downloads only that branch, so the screenshots shown above (kept on their own branch) are not downloaded and later `git pull`s stay small.
 
 If the repository is private, Git asks for a username and password. Enter your GitHub username, and as the password a **personal access token** (create one on GitHub under Settings → Developer settings → Personal access tokens), not your GitHub password.
 
