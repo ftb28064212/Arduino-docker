@@ -307,15 +307,31 @@ export class CircuitEditor {
     const hit = document.createElement('div');
     hit.className = 'hit';
     wrap.append(el, hit);
-    this.world.insertBefore(wrap, this.svg);
     const view: PartView = { wrap, el, w: 0, h: 0, localPins: [] };
     this.views.set(part.id, view);
+    this.restack();
     await (el as any).updateComplete;
     def.apply?.(el, { ...def.defaults, ...part.props });
     await (el as any).updateComplete;
     this.measure(view);
     this.updateView(part);
     return view;
+  }
+
+  /**
+   * Order parts and their DOM elements by layer: breadboards at the bottom,
+   * then boards, then components. Within a layer the list order is kept.
+   */
+  private restack() {
+    const layer = (p: PartData) => (p.type.startsWith('breadboard') ? 0 : partDef(p.type).board ? 1 : 2);
+    this.parts = this.parts
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => layer(a.p) - layer(b.p) || a.i - b.i)
+      .map(({ p }) => p);
+    for (const p of this.parts) {
+      const wrap = this.views.get(p.id)?.wrap;
+      if (wrap) this.world.insertBefore(wrap, this.svg);
+    }
   }
 
   private measure(view: PartView) {
@@ -727,9 +743,9 @@ export class CircuitEditor {
         const id = partEl.dataset.id!;
         const part = this.getPart(id)!;
         this.select({ kind: 'part', id });
-        // Bring to front
+        // Bring to front (within its layer, so breadboards never cover parts)
         this.parts = [...this.parts.filter((p) => p !== part), part];
-        this.world.insertBefore(this.views.get(id)!.wrap, this.svg);
+        this.restack();
         const ids = [id, ...(partDef(part.type).container ? this.attachedTo(id) : [])];
         const orig = new Map(ids.map((pid) => {
           const p = this.getPart(pid)!;
