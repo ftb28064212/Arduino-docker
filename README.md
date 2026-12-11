@@ -3,26 +3,123 @@
 A browser-based Arduino simulator that runs in Docker. You build circuits by dragging parts onto a canvas and wiring them, the way Tinkercad Circuits works. You write the sketch in a code editor and run it on an emulated ATmega328P.
 
 - **Real firmware.** Sketches are compiled with the official `arduino-cli` and AVR toolchain inside the container. The resulting `.hex` runs instruction by instruction in the browser on [avr8js](https://github.com/wokwi/avr8js), with its timers, PWM, ADC, USART and interrupts.
-- **Electrical simulation.** Wires, breadboard strips, resistors, switches and LEDs are combined into a circuit, and a small nodal-analysis solver works out the voltages. A missing pull-up, a wrong resistor or a backwards LED behaves the way it would on a real bench, and an LED that draws too much current shows a ⚠ warning.
+- **Electrical simulation.** Wires, breadboard strips and every part are combined into a circuit, and a nodal-analysis solver works out the voltages over time, including capacitors charging and transistors switching. A missing pull-up, a wrong resistor or a backwards LED behaves the way it would on a real bench. Parts that are overloaded (an LED without a resistor, a transistor without a base resistor, a reversed electrolytic capacitor) show a ⚠ warning. While the simulation runs, hover over any pin to read its voltage.
+- **With or without an Arduino.** Circuits powered only by a battery or the bench power supply simulate too.
 - **Drag and drop editor.** Parts come from a palette. Their legs snap into breadboard holes (and into each other), and wires are drawn pin to pin with bend points. You can rotate, duplicate, undo/redo, zoom and pan.
 - **Code editor.** CodeMirror with C++ highlighting. Compiler errors are underlined inline, and there are a Serial Monitor (with input) and a library manager.
 
 ## Quick start
 
+These steps are for a Linux machine (for example Ubuntu or Debian) that will run the simulator. You type the commands into a terminal; copy and paste them one at a time.
+
+### 1. Install Git and Docker (skip what you already have)
+
+Check whether they are installed:
+
 ```bash
-docker compose up --build
+git --version
+docker compose version
 ```
 
-Then open <http://localhost:8080>.
+If either command says "command not found", install it.
 
-The first build downloads `arduino-cli`, the Arduino AVR core and the Servo / LiquidCrystal libraries, which takes a few minutes. After that, compiling a sketch takes a few seconds, and an unchanged sketch comes back from the cache straight away.
+On Ubuntu or Debian, install Git with:
 
-Without Compose:
+```bash
+sudo apt update && sudo apt install -y git
+```
+
+On Fedora, use `sudo dnf install -y git` instead.
+
+Install Docker (including Docker Compose) with Docker's official install script:
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+```
+
+Let your user run Docker without typing `sudo` every time:
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+Then **log out and log back in** (or reboot) so the change takes effect.
+
+### 2. Download the project with Git
+
+This copies the project from GitHub into a new folder called `Arduino-docker`:
+
+```bash
+git clone -b claude/great-clarke-rh4cim https://github.com/ftb28064212/Arduino-docker.git
+```
+
+`-b claude/great-clarke-rh4cim` picks the branch the simulator is on. Once it has been merged into `main`, you can leave that part out.
+
+If the repository is private, Git asks for a username and password. Enter your GitHub username, and as the password a **personal access token** (create one on GitHub under Settings → Developer settings → Personal access tokens), not your GitHub password.
+
+Go into the new folder:
+
+```bash
+cd Arduino-docker
+```
+
+### 3. (Optional) Choose a different port
+
+By default the simulator uses port **8080**. If another program or Docker container on this machine already uses 8080, starting the simulator fails with an error like `port is already allocated` or `address already in use`.
+
+To see which ports your existing containers use:
+
+```bash
+docker ps --format "table {{.Names}}\t{{.Ports}}"
+```
+
+To pick another port, open `docker-compose.yml` in a text editor:
+
+```bash
+nano docker-compose.yml
+```
+
+Find this line:
+
+```yaml
+      - "8080:8080"
+```
+
+Change only the **first** number, for example to `"9090:8080"`. The second number is the port inside the container and must stay `8080`. Save with `Ctrl+O`, press Enter, and exit with `Ctrl+X`. Then use your new port number in the address in step 5.
+
+### 4. Build and start the simulator
+
+```bash
+docker compose up -d --build
+```
+
+The first build downloads `arduino-cli`, the Arduino AVR compiler and the Servo / LiquidCrystal libraries, so it takes a few minutes. After that, compiling a sketch takes a few seconds, and an unchanged sketch comes back from the cache straight away. `-d` runs it in the background, and it starts again automatically after a reboot.
+
+### 5. Open it
+
+In a web browser, go to `http://<address-of-the-machine>:8080`. On the machine itself that is <http://localhost:8080>. To find the machine's address, run `hostname -I`; the first number shown is usually the one to use. If the page does not load from another computer, the machine's firewall may be blocking the port; on Ubuntu, allow it with `sudo ufw allow 8080/tcp` (with your port number).
+
+### Everyday commands
+
+Run these inside the `Arduino-docker` folder.
+
+| What | Command |
+|---|---|
+| Show the simulator's log (stop watching with `Ctrl+C`) | `docker compose logs -f` |
+| Stop the simulator | `docker compose down` |
+| Start it again | `docker compose up -d` |
+| Update to the newest version | `git pull` and then `docker compose up -d --build` |
+
+Your saved projects and the libraries you install are kept in Docker volumes, so stopping, updating or rebuilding does not delete them.
+
+### Without Docker Compose
 
 ```bash
 docker build -t arduino-sim-lab .
-docker run -p 8080:8080 -v arduino-projects:/data arduino-sim-lab
+docker run -d -p 8080:8080 -v arduino-projects:/data --name arduino-sim-lab arduino-sim-lab
 ```
+
+To use another port here, change the first `8080` in `-p 8080:8080`.
 
 ## Using it
 
@@ -32,27 +129,31 @@ docker run -p 8080:8080 -v arduino-projects:/data arduino-sim-lab
 4. **Code.** Write the sketch in the right panel. **✓ Verify** compiles it without running it.
 5. **Simulate.** **▶ Start Simulation** compiles the sketch and runs it. While it runs you can:
    - press buttons, flip switches and turn knobs on the canvas,
-   - select a sensor to change its reading (light level, temperature, distance, motion, tilt),
+   - select a sensor to change its reading (light level, temperature, distance, motion, tilt), or the power supply to turn its voltage,
+   - hover over a pin to see its voltage,
    - read and send text in the **Serial Monitor**,
    - hear `tone()` on the buzzer.
 
    The circuit is locked while the simulation runs; stop it to edit again.
 6. **Save.** **Save** (Ctrl+S) stores the project on the server, in the `/data` volume, and **Open** lists saved projects. **File ▾** downloads or imports projects as JSON, and also exports the sketch or the compiled `.hex`. The current project is also autosaved in the browser.
 
-**Examples ▾** contains ready-made circuits: Blink, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody and Light sensor.
+**Examples ▾** contains ready-made circuits: Blink, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino) and Relays & power supply.
 
 ### Components
 
 | Category | Parts |
 |---|---|
 | Boards | Arduino Uno, Arduino Nano (ATmega328P @ 16 MHz) |
-| Basic | Breadboard (half / full), resistor |
+| Basic | Breadboard (half / full), resistor, ceramic capacitor (10 pF – 1 µF), electrolytic capacitor (1 µF – 2200 µF, polarized) |
+| Power | 9V battery, AA battery pack (1–4 cells), CR2032 coin cell, bench power supply (1–12 V, adjustable while running, current limit 100 mA – 3 A, live V/A readout) |
+| Semiconductors | Diodes (1N4148, 1N4007, 1N5819 Schottky), Zener diodes (3.3 / 5.1 / 9.1 / 12 V), NPN (2N2222, 2N3904, TIP120 Darlington), PNP (2N3906, TIP125), N-MOSFET (2N7000, IRLZ44N), P-MOSFET (BS250, IRF9540N) |
+| Relays | 5V relay module (active HIGH or LOW, COM/NO/NC), DC solid-state relay (3–32 V input) |
 | Output | LED (7 colors), RGB LED (common anode/cathode), LED bar graph, piezo buzzer (passive/active), servo |
 | Input | Pushbutton (2 sizes), slide switch, 8× DIP switch, potentiometer, slide potentiometer, analog joystick |
 | Sensors | Photoresistor (LDR) module, NTC temperature module, HC-SR04 ultrasonic, PIR motion, tilt switch |
 | Displays | 16×2 LCD (HD44780, parallel 4/8-bit), 7-segment digit |
 
-Part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard is a custom element.
+Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard, capacitors, diodes, transistors, batteries, relays and power supply are custom elements.
 
 ## Architecture
 
@@ -78,10 +179,12 @@ Part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-element
 | `web/src/sim/solver.ts` | Nodal-analysis DC solver with cached LU factorisations |
 | `web/src/sim/simulation.ts` | Main loop: runs the CPU, re-solves the circuit whenever a pin changes |
 | `web/src/sim/board.ts` | Arduino pins ↔ circuit (output drivers, pull-ups, ADC inputs, reset) |
-| `web/src/sim/models.ts`, `lcd.ts` | Behaviour of each part |
+| `web/src/sim/models.ts`, `lcd.ts` | Behaviour of the digital and sensor parts |
+| `web/src/sim/analog.ts` | Capacitors, diodes, transistors, batteries, power supply, relays |
+| `web/src/circuit/svg-parts.ts` | Graphics for the custom parts |
 | `server/server.js` | Static files, compile API, project storage, library manager |
 
-How the simulation works: every time the firmware writes to a port, the circuit is solved again at that exact CPU cycle. Output pins are modelled as 5 V or 0 V behind about 25 Ω, `INPUT_PULLUP` as a 35 kΩ pull-up, and diodes as piecewise-linear elements. The solved voltages are fed back to the input pins (through a Schmitt trigger) and to the ADC. Because each topology's LU factorisation is cached, a pin toggle usually costs only one forward/back substitution, which keeps PWM, `tone()`, `pulseIn()` and LCD bit-banging accurate.
+How the simulation works: every time the firmware writes to a port, the circuit is solved again at that exact CPU cycle. Output pins are modelled as 5 V or 0 V behind about 25 Ω, `INPUT_PULLUP` as a 35 kΩ pull-up, diodes and transistors as piecewise-linear elements (cut-off / active / saturation for bipolar transistors, a gate-controlled resistance for MOSFETs), and capacitors with a backward-Euler companion model stepped every 20 µs while their voltages change. The solved voltages are fed back to the input pins (through a Schmitt trigger) and to the ADC. Because each topology's LU factorisation is cached, a pin toggle usually costs only one forward/back substitution, which keeps PWM, `tone()`, `pulseIn()` and LCD bit-banging accurate.
 
 ### Adding a component
 
@@ -118,5 +221,5 @@ Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`) and `ARDUINO_LIBRARIES`
 ## Limitations
 
 - Only one board is simulated (the first Uno/Nano in the circuit). I²C and SPI buses exist on the MCU, but no I²C or SPI parts are modelled yet, so sketches using `Wire` see no devices.
-- The circuit model is DC with ideal switches: no capacitors, inductors or motor back-EMF, and supply rails are ideal.
+- Transistor and diode models are simplified (piecewise linear), which is right for switching and biasing but not for analog amplifier design. There are no inductors, motors or AC sources yet.
 - The server compiles code submitted by whoever can reach it. Run it on a trusted network, or put authentication in front of it, before exposing it to the internet.

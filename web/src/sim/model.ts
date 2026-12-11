@@ -31,6 +31,16 @@ export interface SimModel {
   check?(v: Float64Array): boolean;
   /** Final solution at simulated time t (seconds). */
   update?(v: Float64Array, t: number): void;
+  /**
+   * Models with internal state over time (capacitors) set this; the circuit is
+   * then also solved at fixed time steps.
+   */
+  transient?: boolean;
+  /**
+   * Commit the solution of a fixed time step of `h` seconds. Returns how much
+   * the state changed (volts), so the simulation can idle once settled.
+   */
+  step?(v: Float64Array, h: number): number;
   /** Called once per animation frame to refresh visuals. */
   frame?(t: number): void;
   /** Called after the simulation stopped. */

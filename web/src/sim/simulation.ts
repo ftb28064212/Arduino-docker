@@ -1,6 +1,7 @@
 import { avrInstruction } from 'avr8js';
 import { AVRRunner, CLOCK_HZ } from './avr';
 import { Solver } from './solver';
+import { referenceModel, TIME_STEP } from './analog';
 import type { SimContext, SimModel } from './model';
 import { buildNetlist } from '../circuit/netlist';
 import { partDef } from '../circuit/parts';
@@ -9,6 +10,7 @@ import { pinKey, type PartData, type WireData, type WorldPin } from '../types';
 export interface SimulationOptions {
   parts: PartData[];
   wires: WireData[];
+  /** Compiled firmware; empty when the circuit has no Arduino. */
   hex: string;
   elementOf(id: string): any;
   pinsOf(id: string): WorldPin[];
@@ -26,7 +28,13 @@ export class Simulation {
   readonly avr: AVRRunner;
   private solver = new Solver();
   private models: { id: string; model: SimModel; warning?: string }[] = [];
-  private boardModel: SimModel & { halted?: boolean };
+  private boardModel: (SimModel & { halted?: boolean }) | null = null;
+  private nodeOfNet = new Map<number, number>();
+  private netOf = new Map<string, number>();
+  /** Fixed-step integration (capacitors) */
+  private stepCycles = 0;
+  private tickDue = false;
+  private settled = false;
   private dirty = true;
   private running = false;
   private raf = 0;
@@ -39,12 +47,17 @@ export class Simulation {
 
   constructor(private opts: SimulationOptions) {
     const boards = opts.parts.filter((p) => partDef(p.type).board);
-    if (boards.length === 0) throw new Error('Add an Arduino board to the circuit first.');
+    const sources = opts.parts.filter((p) => partDef(p.type).source);
+    if (boards.length === 0 && sources.length === 0) {
+      throw new Error('Add an Arduino board or a power source (battery, power supply) to the circuit first.');
+    }
     if (boards.length > 1) opts.log('Note: only the first Arduino board is simulated.');
-    this.avr = new AVRRunner(opts.hex);
+    // Without a board the CPU never executes; it only keeps time and runs scheduled events.
+    this.avr = new AVRRunner(boards.length ? opts.hex : '');
 
     const net = buildNetlist(opts.parts, opts.wires, opts.pinsOf);
-    const nodeOfNet = new Map<number, number>();
+    this.netOf = net.netOf;
+    const nodeOfNet = this.nodeOfNet;
     const nodeFor = (key: string) => {
       let netId = net.netOf.get(key);
       if (netId === undefined) {
@@ -101,13 +114,57 @@ export class Simulation {
       }
       this.models.push({ id: part.id, model });
     }
-    this.boardModel = board!;
+    this.boardModel = board;
+    this.addReferences(net.netOf, board ? boards[0] : null, sources);
     this.solver.setNodeCount(nodeOfNet.size);
+    if (this.models.some((m) => m.model.transient)) {
+      this.stepCycles = Math.round(TIME_STEP * CLOCK_HZ);
+      this.avr.cpu.addClockEvent(this.onStep, this.stepCycles);
+    }
 
     this.avr.usart.onByteTransmit = (byte) => {
       this.serialBuf += String.fromCharCode(byte);
       this.txLedUntil = this.avr.cpu.cycles + CLOCK_HZ * 0.05;
     };
+  }
+
+  /**
+   * Every electrically separate circuit (e.g. the load side of a relay powered
+   * by its own supply) gets a 0 V reference: the Arduino's GND, or else the
+   * negative terminal of its first battery / power supply.
+   */
+  private addReferences(netOf: Map<string, number>, board: PartData | null, sources: PartData[]) {
+    const parent = new Map<number, number>();
+    const find = (n: number): number => {
+      while (parent.has(n) && parent.get(n) !== n) n = parent.get(n)!;
+      return n;
+    };
+    const union = (a: number, b: number) => {
+      const ra = find(a);
+      const rb = find(b);
+      if (ra !== rb) parent.set(ra, rb);
+    };
+    for (const part of this.opts.parts) {
+      const def = partDef(part.type);
+      const pins = this.opts.pinsOf(part.id).map((p) => p.name);
+      for (const group of def.isolated ?? [pins]) {
+        const nets = group.map((pin) => netOf.get(pinKey(part.id, pin))).filter((n): n is number => n !== undefined);
+        for (let i = 1; i < nets.length; i++) union(nets[0], nets[i]);
+      }
+    }
+    const referenced = new Set<number>();
+    if (board) {
+      const gnd = netOf.get(pinKey(board.id, 'GND.1'));
+      if (gnd !== undefined) referenced.add(find(gnd));
+    }
+    for (const src of sources) {
+      const key = pinKey(src.id, '-');
+      const netId = netOf.get(key);
+      if (netId === undefined || referenced.has(find(netId))) continue;
+      referenced.add(find(netId));
+      const node = this.nodeOfNet.get(netId);
+      if (node !== undefined) this.models.push({ id: '', model: referenceModel(node) });
+    }
   }
 
   get isRunning() {
@@ -124,6 +181,22 @@ export class Simulation {
     const m = this.models.find((m) => m.id === partId)?.model as any;
     m?.[name]?.();
   }
+
+  /** Voltage of a pin (relative to GND), or null if nothing electrical is attached to it. */
+  voltageOf(partId: string, pin: string): number | null {
+    const netId = this.netOf.get(pinKey(partId, pin));
+    if (netId === undefined) return null;
+    const node = this.nodeOfNet.get(netId);
+    return node === undefined ? null : this.solver.voltages[node];
+  }
+
+  private onStep = () => {
+    if (!this.settled) {
+      this.tickDue = true;
+      this.dirty = true;
+    }
+    this.avr.cpu.addClockEvent(this.onStep, this.stepCycles);
+  };
 
   /** Send text to the Arduino's serial port. */
   serialWrite(text: string) {
@@ -166,6 +239,29 @@ export class Simulation {
     }
     const t = this.avr.cpu.cycles / CLOCK_HZ;
     for (let i = 0; i < models.length; i++) models[i].model.update?.(v, t);
+    if (this.tickDue) {
+      // Commit the time step; once nothing moves any more, stop stepping until the next change
+      this.tickDue = false;
+      let change = 0;
+      for (let i = 0; i < models.length; i++) {
+        const m = models[i].model;
+        if (m.step) change = Math.max(change, m.step(v, TIME_STEP));
+      }
+      this.settled = change < 1e-6;
+    } else {
+      this.settled = false;
+    }
+  }
+
+  /** Let time pass without executing code, still running scheduled events. */
+  private idle(until: number) {
+    const cpu = this.avr.cpu as any;
+    while (cpu.cycles < until) {
+      const next: number | undefined = cpu.nextClockEvent?.cycles;
+      cpu.cycles = next !== undefined && next < until ? Math.max(cpu.cycles, next) : until;
+      cpu.tick();
+      if (this.dirty) this.solve();
+    }
   }
 
   private frame = (ts: number) => {
@@ -180,11 +276,9 @@ export class Simulation {
       while (cpu.cycles < target && performance.now() < deadline) {
         const chunkEnd = Math.min(target, cpu.cycles + 20000);
         if (this.rxQueue.length && this.avr.usart.writeByte(this.rxQueue[0])) this.rxQueue.shift();
-        if (this.boardModel.halted) {
-          // Held in reset: let time pass without executing code.
-          cpu.cycles = chunkEnd;
-          cpu.tick();
-          if (this.dirty) this.solve();
+        if (!this.boardModel || this.boardModel.halted) {
+          // No Arduino, or held in reset
+          this.idle(chunkEnd);
           continue;
         }
         while (cpu.cycles < chunkEnd) {

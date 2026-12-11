@@ -657,13 +657,28 @@ export class CircuitEditor {
     return part ? `${part.id} (${partDef(part.type).label})` : id;
   }
 
+  /** While simulating: returns a pin's voltage (null if not connected). */
+  voltageProbe: ((part: string, pin: string) => number | null) | null = null;
+
+  private pinTooltip(partId: string, pin: string) {
+    const part = this.getPart(partId)!;
+    const label = partDef(part.type).pinLabels?.[pin];
+    const text = `${this.partLabel(partId)} · ${pin}${label ? ` — ${label}` : ''}`;
+    if (!this.running || !this.voltageProbe) return text;
+    const v = this.voltageProbe(partId, pin);
+    return `${text}:  ${v === null ? 'not connected' : `${(Math.abs(v) < 0.005 ? 0 : v).toFixed(2)} V`}`;
+  }
+
+  /** Refresh the hover tooltip (voltages change while simulating). */
+  refreshProbe() {
+    if (this.hoverPin && this.running) this.tooltip.textContent = this.pinTooltip(this.hoverPin.part, this.hoverPin.pin.name);
+  }
+
   private setHover(hit: { part: string; pin: WorldPin } | null, clientX: number, clientY: number) {
     const same = hit?.part === this.hoverPin?.part && hit?.pin.name === this.hoverPin?.pin.name;
     this.hoverPin = hit;
-    if (hit && !this.running) {
-      const part = this.getPart(hit.part)!;
-      const label = partDef(part.type).pinLabels?.[hit.pin.name];
-      this.tooltip.textContent = `${this.partLabel(hit.part)} · ${hit.pin.name}${label ? ` — ${label}` : ''}`;
+    if (hit) {
+      this.tooltip.textContent = this.pinTooltip(hit.part, hit.pin.name);
       const r = this.root.getBoundingClientRect();
       this.tooltip.style.transform = `translate(${clientX - r.left + 14}px, ${clientY - r.top + 14}px)`;
       this.tooltip.style.display = 'block';
@@ -805,7 +820,7 @@ export class CircuitEditor {
         }
         return;
       }
-      this.setHover(this.running ? null : this.findPin(world), e.clientX, e.clientY);
+      this.setHover(this.findPin(world), e.clientX, e.clientY);
       if (this.drawing) this.renderOverlay();
       else this.renderOverlay();
     });

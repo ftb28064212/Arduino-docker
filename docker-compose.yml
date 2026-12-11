@@ -3,6 +3,9 @@ services:
     build: .
     image: arduino-sim-lab
     ports:
+      # "HOST:CONTAINER" - if port 8080 is already used on this machine (for example by
+      # another container), change only the first number, e.g. "9090:8080", and then
+      # open http://<this-machine>:9090 instead.
       - "8080:8080"
     volumes:
       # Saved projects

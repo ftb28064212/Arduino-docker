@@ -354,4 +354,118 @@ void loop() {
       ...ledOnPin('7', 'white', YELLOW).wires,
     ],
   },
+  {
+    name: 'Transistor switch',
+    description: 'An NPN transistor lets a small pin current switch a bigger LED current.',
+    code: `// The Arduino pin only supplies ~4 mA of base current through R1;
+// the transistor switches the LED current from the 5V supply.
+const int BASE_PIN = 9;
+
+void setup() {
+  pinMode(BASE_PIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(BASE_PIN, HIGH);  // transistor on  -> LED on
+  delay(1000);
+  digitalWrite(BASE_PIN, LOW);   // transistor off -> LED off
+  delay(1000);
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'q1', type: 'npn', props: { model: '2N2222' }, pinAt: ['B', 360, 60] },
+      { id: 'r1', type: 'resistor', props: { value: 1000 }, pinAt: ['1', 290, -40] },
+      { id: 'r2', type: 'resistor', rotate: 90, props: { value: 220 }, pinAt: ['2', 369.6, -40] },
+      { id: 'led1', type: 'led', props: { color: 'green' }, pinAt: ['C', 369.6, -120] },
+    ],
+    wires: [
+      ['uno1:9', 'r1:1', ORANGE, [[163, -40]]],
+      ['r1:2', 'q1:B', ORANGE, [[360, -40]]],
+      ['q1:E', 'uno1:GND.2', BLACK, [[350.4, 225], [169.5, 225]]],
+      ['q1:C', 'r2:2', YELLOW],
+      ['r2:1', 'led1:C', YELLOW, [[369.6, -110]]],
+      ['led1:A', 'uno1:5V', RED, [[379.6, -150], [440, -150], [440, 235], [160, 235]]],
+    ],
+  },
+  {
+    name: 'Capacitor fade (no Arduino)',
+    description: 'A 9 V battery charges a capacitor while the button is pressed; the LED fades as it discharges.',
+    code: `// This circuit has no Arduino: it runs on the 9 V battery alone.
+// Press and release the button, then watch the LED fade out as the
+// 1000 µF capacitor discharges through the 1 kΩ resistor (τ = R·C ≈ 1 s).
+// Hover over a pin while simulating to see its voltage.
+void setup() {}
+void loop() {}
+`,
+    parts: [
+      { id: 'bat1', type: 'battery-9v', rotate: 90, pinAt: ['+', 60, -40] },
+      { id: 'btn1', type: 'pushbutton', pinAt: ['1.l', 120, -40] },
+      { id: 'r1', type: 'resistor', props: { value: 100 }, pinAt: ['1', 230, -21] },
+      { id: 'c1', type: 'capacitor-electrolytic', props: { value: 1e-3, rating: 16 }, pinAt: ['+', 310, 60] },
+      { id: 'r2', type: 'resistor', props: { value: 1000 }, pinAt: ['1', 340, -21] },
+      { id: 'led1', type: 'led', props: { color: 'red' }, pinAt: ['A', 430, 20] },
+    ],
+    wires: [
+      ['bat1:+', 'btn1:1.l', RED],
+      ['btn1:2.r', 'r1:1', YELLOW],
+      ['r1:2', 'c1:+', YELLOW, [[310, -21]]],
+      ['r1:2', 'r2:1', YELLOW],
+      ['r2:2', 'led1:A', YELLOW, [[430, -21]]],
+      ['led1:C', 'bat1:-', BLACK, [[420, 120], [80, 120], [80, -30.4]]],
+      ['c1:-', 'bat1:-', BLACK, [[300.4, 120], [80, 120], [80, -30.4]]],
+    ],
+  },
+  {
+    name: 'Relays & power supply',
+    description: 'The Arduino switches 12 V LED loads with a relay module and a solid-state relay.',
+    code: `// Pin 7 drives the relay module, pin 8 the solid-state relay.
+// Both loads (LED + 1 kΩ) are powered by the 12 V bench supply,
+// which is electrically separate from the Arduino.
+const int RELAY_PIN = 7;
+const int SSR_PIN = 8;
+
+void setup() {
+  pinMode(RELAY_PIN, OUTPUT);
+  pinMode(SSR_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  digitalWrite(RELAY_PIN, HIGH);
+  digitalWrite(SSR_PIN, LOW);
+  Serial.println("Relay ON, SSR off");
+  delay(1500);
+  digitalWrite(RELAY_PIN, LOW);
+  digitalWrite(SSR_PIN, HIGH);
+  Serial.println("Relay off, SSR ON");
+  delay(1500);
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'relay1', type: 'relay-module', pinAt: ['IN', 340, 130] },
+      { id: 'ssr1', type: 'ssr', pinAt: ['IN+', 440, -60] },
+      { id: 'psu1', type: 'power-supply', props: { voltage: 12, currentLimit: 0.5 }, pinAt: ['+', 700, 100] },
+      { id: 'led1', type: 'led', rotate: 180, props: { color: 'red' }, pinAt: ['A', 470, 180] },
+      { id: 'r1', type: 'resistor', props: { value: 1000 }, pinAt: ['1', 500, 180] },
+      { id: 'r2', type: 'resistor', props: { value: 1000 }, pinAt: ['1', 530, -40] },
+      { id: 'led2', type: 'led', rotate: 180, props: { color: 'blue' }, pinAt: ['A', 600, -40] },
+    ],
+    wires: [
+      ['uno1:7', 'relay1:IN', GREEN, [[189, -20], [300, -20], [300, 130]]],
+      ['uno1:5V', 'relay1:VCC', RED, [[160, 225], [310, 225], [310, 110.8]]],
+      ['uno1:GND.2', 'relay1:GND', BLACK, [[169.5, 215], [320, 215], [320, 120.4]]],
+      ['uno1:8', 'ssr1:IN+', ORANGE, [[173, -90], [440, -90]]],
+      ['ssr1:IN-', 'uno1:GND.1', BLACK, [[459.2, -100], [115.5, -100]]],
+      ['psu1:+', 'relay1:COM', RED, [[700, 118], [455, 118], [455, 120.4]]],
+      ['relay1:NO', 'led1:A', YELLOW, [[470, 130]]],
+      ['led1:C', 'r1:1', YELLOW],
+      ['r1:2', 'psu1:-', BLACK, [[728.8, 180]]],
+      ['psu1:+', 'ssr1:L1', RED, [[700, 118], [800, 118], [800, -110], [478.4, -110]]],
+      ['ssr1:L2', 'r2:1', YELLOW, [[497.6, -75], [520, -75], [520, -40]]],
+      ['r2:2', 'led2:A', YELLOW],
+      ['led2:C', 'psu1:-', BLACK, [[620, -40], [620, 0], [780, 0], [780, 140], [728.8, 140]]],
+    ],
+  },
 ];

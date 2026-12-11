@@ -49,15 +49,36 @@ export class Solver {
     this.hash = Math.imul(this.hash ^ x, 0x01000193) >>> 0;
   }
 
+  /** Add `g` to matrix entry (row, col); entries on GROUND are dropped. */
+  private entry(row: number, col: number, g: number) {
+    if (row < 0 || col < 0) return;
+    this.gStamps.push(row, col, g);
+    f64[0] = g;
+    this.mix(row);
+    this.mix(col);
+    this.mix(u32[0]);
+    this.mix(u32[1]);
+  }
+
   /** Conductance g (siemens) between nodes a and b (either may be GROUND). */
   conductance(a: number, b: number, g: number) {
     if (a === b || !(g > 0)) return;
-    this.gStamps.push(a, b, g);
-    f64[0] = g;
-    this.mix(a);
-    this.mix(b);
-    this.mix(u32[0]);
-    this.mix(u32[1]);
+    this.entry(a, a, g);
+    this.entry(b, b, g);
+    this.entry(a, b, -g);
+    this.entry(b, a, -g);
+  }
+
+  /**
+   * Voltage-controlled current source: a current gm * (V(cp) - V(cn)) flows
+   * into the element at node `op` and out of it at node `on`.
+   */
+  vccs(op: number, on: number, cp: number, cn: number, gm: number) {
+    if (!(gm > 0)) return;
+    this.entry(op, cp, gm);
+    this.entry(op, cn, -gm);
+    this.entry(on, cp, -gm);
+    this.entry(on, cn, gm);
   }
 
   /** Inject current i (amps) into node a, drawing it from node b. */
@@ -107,17 +128,7 @@ export class Solver {
     const a = new Float64Array(n * n);
     for (let i = 0; i < n; i++) a[i * n + i] = GMIN;
     const s = this.gStamps;
-    for (let k = 0; k < s.length; k += 3) {
-      const p = s[k];
-      const q = s[k + 1];
-      const g = s[k + 2];
-      if (p >= 0) a[p * n + p] += g;
-      if (q >= 0) a[q * n + q] += g;
-      if (p >= 0 && q >= 0) {
-        a[p * n + q] -= g;
-        a[q * n + p] -= g;
-      }
-    }
+    for (let k = 0; k < s.length; k += 3) a[s[k] * n + s[k + 1]] += s[k + 2];
     const perm = new Int32Array(n);
     for (let i = 0; i < n; i++) perm[i] = i;
     for (let k = 0; k < n; k++) {
@@ -142,6 +153,7 @@ export class Solver {
         perm[pr] = t;
       }
       const pivot = a[k * n + k] || 1e-30;
+      a[k * n + k] = pivot;
       for (let i = k + 1; i < n; i++) {
         const f = a[i * n + k] / pivot;
         if (f === 0) continue;

@@ -25,6 +25,22 @@ import {
 } from '../sim/models';
 import { lcdModel } from '../sim/lcd';
 import { boardModel } from '../sim/board';
+import './svg-parts';
+import {
+  batteryModel,
+  BJTS,
+  bjtModel,
+  capacitorModel,
+  diodeModel,
+  DIODES,
+  MOSFETS,
+  mosfetModel,
+  powerSupplyModel,
+  relayModuleModel,
+  ssrModel,
+  zenerModel,
+} from '../sim/analog';
+import { formatFarads } from './svg-parts';
 
 export interface PropDef {
   key: string;
@@ -44,7 +60,7 @@ export interface PropDef {
 export interface PartDef {
   type: string;
   label: string;
-  category: 'Boards' | 'Basic' | 'Input' | 'Output' | 'Sensors' | 'Displays';
+  category: 'Boards' | 'Basic' | 'Power' | 'Semiconductors' | 'Relays' | 'Input' | 'Output' | 'Sensors' | 'Displays';
   tag: string;
   description: string;
   defaults: Record<string, any>;
@@ -59,6 +75,10 @@ export interface PartDef {
   board?: { fqbn: string };
   /** Other parts can be plugged into this one (they move with it). */
   container?: boolean;
+  /** Can act as the circuit's 0 V reference when there is no Arduino (its "-" pin). */
+  source?: boolean;
+  /** Pin groups that are electrically isolated from each other inside the part (relays). */
+  isolated?: string[][];
 }
 
 const COLORS = ['red', 'green', 'blue', 'yellow', 'orange', 'white', 'purple'];
@@ -109,6 +129,7 @@ export const PARTS: PartDef[] = [
     container: true,
     apply: (el) => (el.cols = 30),
     internal: () => breadboardGroups(30),
+    isolated: [],
     model: passiveModel,
   },
   {
@@ -121,6 +142,7 @@ export const PARTS: PartDef[] = [
     container: true,
     apply: (el) => (el.cols = 63),
     internal: () => breadboardGroups(63),
+    isolated: [],
     model: passiveModel,
   },
   {
@@ -364,6 +386,192 @@ export const PARTS: PartDef[] = [
     model: sevenSegmentModel,
   },
 ];
+
+
+const farads = (values: number[]): [string, string][] => values.map((v) => [String(v), formatFarads(v)]);
+const options = <T extends { label: string }>(specs: Record<string, T>, keys: string[]): [string, string][] =>
+  keys.map((k) => [k, specs[k].label]);
+const setProps = (el: any, p: Record<string, any>) => (el.props = p);
+
+const ANALOG_PARTS: PartDef[] = [
+  {
+    type: 'capacitor',
+    label: 'Capacitor (ceramic)',
+    category: 'Basic',
+    tag: 'sim-capacitor',
+    description: 'Non-polarized capacitor. Stores charge; use for filtering and RC timing.',
+    defaults: { value: 1e-7 },
+    props: [{ key: 'value', label: 'Capacitance', type: 'select', options: farads([1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 4.7e-7, 1e-6]) }],
+    apply: setProps,
+    model: capacitorModel(false),
+  },
+  {
+    type: 'capacitor-electrolytic',
+    label: 'Capacitor (electrolytic)',
+    category: 'Basic',
+    tag: 'sim-electrolytic',
+    description: 'Polarized capacitor for large values. The striped leg (−) goes to the lower voltage.',
+    defaults: { value: 1e-4, rating: 16 },
+    props: [
+      { key: 'value', label: 'Capacitance', type: 'select', options: farads([1e-6, 1e-5, 4.7e-5, 1e-4, 2.2e-4, 4.7e-4, 1e-3, 2.2e-3]) },
+      { key: 'rating', label: 'Voltage rating', type: 'select', options: [['6.3', '6.3 V'], ['16', '16 V'], ['25', '25 V'], ['50', '50 V']] },
+    ],
+    apply: setProps,
+    pinLabels: { '+': 'Positive (+)', '-': 'Negative (−, striped side)' },
+    model: capacitorModel(true),
+  },
+  {
+    type: 'battery-9v',
+    label: '9V battery',
+    category: 'Power',
+    tag: 'sim-battery',
+    description: '9 V battery (about 1.5 Ω internal resistance).',
+    defaults: { kind: '9V' },
+    apply: setProps,
+    pinLabels: { '+': 'Positive (+)', '-': 'Negative (−)' },
+    model: batteryModel,
+    source: true,
+  },
+  {
+    type: 'battery-aa',
+    label: 'AA battery pack',
+    category: 'Power',
+    tag: 'sim-battery',
+    description: '1 to 4 AA cells in series (1.5 V each).',
+    defaults: { kind: 'AA', cells: 2 },
+    props: [{ key: 'cells', label: 'Cells', type: 'select', options: [['1', '1 × AA (1.5 V)'], ['2', '2 × AA (3 V)'], ['3', '3 × AA (4.5 V)'], ['4', '4 × AA (6 V)']] }],
+    apply: setProps,
+    pinLabels: { '+': 'Positive (+)', '-': 'Negative (−)' },
+    model: batteryModel,
+    source: true,
+  },
+  {
+    type: 'battery-coin',
+    label: 'Coin cell (CR2032)',
+    category: 'Power',
+    tag: 'sim-battery',
+    description: '3 V lithium coin cell. High internal resistance (~15 Ω).',
+    defaults: { kind: 'coin' },
+    apply: setProps,
+    pinLabels: { '+': 'Positive (+)', '-': 'Negative (−)' },
+    model: batteryModel,
+    source: true,
+  },
+  {
+    type: 'power-supply',
+    label: 'Power supply (1–12 V)',
+    category: 'Power',
+    tag: 'sim-power-supply',
+    description: 'Adjustable bench supply with current limit. Change the voltage while simulating.',
+    defaults: { voltage: 5, currentLimit: 1 },
+    props: [
+      { key: 'voltage', label: 'Voltage', type: 'range', min: 1, max: 12, step: 0.1, unit: 'V', live: true },
+      { key: 'currentLimit', label: 'Current limit', type: 'select', live: true, options: [['0.1', '100 mA'], ['0.5', '500 mA'], ['1', '1 A'], ['2', '2 A'], ['3', '3 A']] },
+    ],
+    apply: setProps,
+    pinLabels: { '+': 'Positive (+)', '-': 'Negative (−)' },
+    model: powerSupplyModel,
+    source: true,
+  },
+  {
+    type: 'diode',
+    label: 'Diode',
+    category: 'Semiconductors',
+    tag: 'sim-diode',
+    description: 'Lets current flow from anode to cathode (banded end) only.',
+    defaults: { model: '1N4007' },
+    props: [{ key: 'model', label: 'Type', type: 'select', options: options(DIODES, Object.keys(DIODES)) }],
+    apply: (el, p) => (el.props = { label: p.model, style: DIODES[p.model]?.style }),
+    pinLabels: { A: 'Anode (+)', C: 'Cathode (−, banded end)' },
+    model: diodeModel,
+  },
+  {
+    type: 'zener',
+    label: 'Zener diode',
+    category: 'Semiconductors',
+    tag: 'sim-diode',
+    description: 'Conducts in reverse above its Zener voltage. Use with a resistor as a voltage reference.',
+    defaults: { voltage: 5.1 },
+    props: [{ key: 'voltage', label: 'Zener voltage', type: 'select', options: [['3.3', '3.3 V'], ['5.1', '5.1 V'], ['9.1', '9.1 V'], ['12', '12 V']] }],
+    apply: (el, p) => (el.props = { label: `${p.voltage}V Z`, style: 'glass' }),
+    pinLabels: { A: 'Anode', C: 'Cathode (banded end)' },
+    model: zenerModel,
+  },
+  {
+    type: 'npn',
+    label: 'NPN transistor',
+    category: 'Semiconductors',
+    tag: 'sim-transistor',
+    description: 'Switch or amplify: a small base current lets a larger current flow from collector to emitter.',
+    defaults: { model: '2N2222' },
+    props: [{ key: 'model', label: 'Type', type: 'select', options: options(BJTS, ['2N2222', '2N3904', 'TIP120']) }],
+    apply: (el, p) => (el.props = { label: p.model, package: BJTS[p.model]?.pkg, pins: BJTS[p.model]?.pins }),
+    pinLabels: { B: 'Base', C: 'Collector', E: 'Emitter' },
+    model: bjtModel(false),
+  },
+  {
+    type: 'pnp',
+    label: 'PNP transistor',
+    category: 'Semiconductors',
+    tag: 'sim-transistor',
+    description: 'Mirror of the NPN: conducts from emitter to collector when the base is pulled low.',
+    defaults: { model: '2N3906' },
+    props: [{ key: 'model', label: 'Type', type: 'select', options: options(BJTS, ['2N3906', 'TIP125']) }],
+    apply: (el, p) => (el.props = { label: p.model, package: BJTS[p.model]?.pkg, pins: BJTS[p.model]?.pins }),
+    pinLabels: { B: 'Base', C: 'Collector', E: 'Emitter' },
+    model: bjtModel(true),
+  },
+  {
+    type: 'nmos',
+    label: 'MOSFET (N-channel)',
+    category: 'Semiconductors',
+    tag: 'sim-transistor',
+    description: 'Voltage-controlled switch: gate HIGH connects drain to source. Great for motors and LED strips.',
+    defaults: { model: 'IRLZ44N' },
+    props: [{ key: 'model', label: 'Type', type: 'select', options: options(MOSFETS, ['2N7000', 'IRLZ44N']) }],
+    apply: (el, p) => (el.props = { label: p.model, package: MOSFETS[p.model]?.pkg, pins: MOSFETS[p.model]?.pins }),
+    pinLabels: { G: 'Gate', D: 'Drain', S: 'Source' },
+    model: mosfetModel(false),
+  },
+  {
+    type: 'pmos',
+    label: 'MOSFET (P-channel)',
+    category: 'Semiconductors',
+    tag: 'sim-transistor',
+    description: 'High-side switch: conducts from source to drain when the gate is below the source.',
+    defaults: { model: 'IRF9540N' },
+    props: [{ key: 'model', label: 'Type', type: 'select', options: options(MOSFETS, ['BS250', 'IRF9540N']) }],
+    apply: (el, p) => (el.props = { label: p.model, package: MOSFETS[p.model]?.pkg, pins: MOSFETS[p.model]?.pins }),
+    pinLabels: { G: 'Gate', D: 'Drain', S: 'Source' },
+    model: mosfetModel(true),
+  },
+  {
+    type: 'relay-module',
+    label: 'Relay module (5V)',
+    category: 'Relays',
+    tag: 'sim-relay',
+    description: '5 V relay board with driver. IN controls the relay; COM switches between NC and NO.',
+    defaults: { trigger: 'high' },
+    props: [{ key: 'trigger', label: 'Trigger', type: 'select', options: [['high', 'Active HIGH'], ['low', 'Active LOW']] }],
+    apply: setProps,
+    pinLabels: { VCC: '+5V', GND: 'GND', IN: 'Control input', COM: 'Common', NO: 'Normally open', NC: 'Normally closed' },
+    model: relayModuleModel,
+    isolated: [['VCC', 'GND', 'IN'], ['COM', 'NO', 'NC']],
+  },
+  {
+    type: 'ssr',
+    label: 'Solid-state relay',
+    category: 'Relays',
+    tag: 'sim-ssr',
+    description: 'DC solid-state relay. 3–32 V on IN+/IN− switches the load between L1 and L2. Silent, no coil.',
+    defaults: {},
+    apply: setProps,
+    pinLabels: { L1: 'Load terminal 1', L2: 'Load terminal 2', 'IN+': 'Control + (3–32 V)', 'IN-': 'Control −' },
+    model: ssrModel,
+    isolated: [['IN+', 'IN-'], ['L1', 'L2']],
+  },
+];
+PARTS.push(...ANALOG_PARTS);
 
 export const PART_MAP = new Map(PARTS.map((p) => [p.type, p]));
 

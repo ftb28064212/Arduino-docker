@@ -157,16 +157,18 @@ function setSimUi(running: boolean, label?: string) {
 
 async function startSimulation() {
   if (sim || starting) return;
-  if (!boardFqbn()) {
-    alertDialog('No Arduino', 'Drag an Arduino Uno or Nano from the component list onto the canvas first.');
+  const hasSource = editor.parts.some((p) => partDef(p.type).source);
+  if (!boardFqbn() && !hasSource) {
+    alertDialog('Nothing to power the circuit', 'Drag an Arduino Uno or Nano, a battery or a power supply onto the canvas first.');
     return;
   }
   starting = true;
   setSimUi(false, '… Compiling');
   $<HTMLButtonElement>('#btn-sim').disabled = true;
   try {
-    const hex = await compile();
-    if (!hex) return;
+    // Circuits without an Arduino (e.g. battery + LED) run without compiling
+    const hex = boardFqbn() ? await compile() : '';
+    if (hex === null) return;
     serial.clear();
     showTab('serial');
     sim = new Simulation({
@@ -181,10 +183,13 @@ async function startSimulation() {
         const pct = Math.round(speed * 100);
         $('#status-speed').textContent = `speed ${pct}%`;
         $('#status-speed').className = pct < 90 ? 'slow' : '';
+        editor.refreshProbe();
       },
       onWarning: (id, warning) => editor.setWarning(id, warning),
       log: (msg) => log(msg),
     });
+    const running = sim;
+    editor.voltageProbe = (part, pin) => running.voltageOf(part, pin);
     editor.setRunning(true);
     sim.start();
     setSimUi(true);
