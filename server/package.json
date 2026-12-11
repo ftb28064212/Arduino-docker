@@ -1,0 +1,13 @@
+{
+  "name": "arduino-sim-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Serves the Arduino Sim Lab web app and compiles sketches with arduino-cli",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

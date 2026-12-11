@@ -1,0 +1,927 @@
+import { createPartElement, idPrefix, partDef, PARTS } from './parts';
+import { findPluggedPins, PLUG_DISTANCE } from './netlist';
+import type { BreadboardElement } from './breadboard';
+import type { PartData, PinRef, Point, ProjectData, Rotation, WireData, WorldPin } from '../types';
+import type { Example } from '../examples';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SNAP_DISTANCE = 8;
+const GRID = 4.8;
+
+export type Selection = { kind: 'part'; id: string } | { kind: 'wire'; id: string } | null;
+
+interface PartView {
+  wrap: HTMLDivElement;
+  el: any;
+  w: number;
+  h: number;
+  localPins: WorldPin[];
+}
+
+type DragState =
+  | { kind: 'pan'; sx: number; sy: number; px: number; py: number }
+  | {
+      kind: 'parts';
+      start: Point;
+      orig: Map<string, Point>;
+      wirePoints: Map<string, [number, number][]>;
+      moved: boolean;
+      primary: string;
+    }
+  | { kind: 'wire-point'; wire: string; index: number; moved: boolean };
+
+export const WIRE_COLORS = ['#2e7d32', '#d32f2f', '#212121', '#1565c0', '#f9a825', '#ef6c00', '#6a1b9a', '#eeeeee', '#795548', '#9e9e9e'];
+
+export interface EditorEvents {
+  change(): void;
+  select(sel: Selection): void;
+}
+
+export class CircuitEditor {
+  parts: PartData[] = [];
+  wires: WireData[] = [];
+  selection: Selection = null;
+  running = false;
+
+  private world: HTMLDivElement;
+  private svg: SVGSVGElement;
+  private wireLayer: SVGGElement;
+  private overlay: SVGGElement;
+  private tooltip: HTMLDivElement;
+  private views = new Map<string, PartView>();
+  private pinCache = new Map<string, WorldPin[]>();
+  private pan = { x: 40, y: 40 };
+  private zoom = 1;
+  private drag: DragState | null = null;
+  private drawing: { from: PinRef; points: [number, number][] } | null = null;
+  private mouse: Point = { x: 0, y: 0 };
+  private hoverPin: { part: string; pin: WorldPin } | null = null;
+  private undoStack: string[] = [];
+  private redoStack: string[] = [];
+  private highlightedBoard: BreadboardElement | null = null;
+  private occupancyQueued = false;
+
+  constructor(
+    private root: HTMLElement,
+    private events: EditorEvents,
+  ) {
+    root.classList.add('canvas');
+    this.world = document.createElement('div');
+    this.world.className = 'world';
+    this.svg = document.createElementNS(SVG_NS, 'svg');
+    this.svg.classList.add('wires');
+    this.wireLayer = document.createElementNS(SVG_NS, 'g');
+    this.overlay = document.createElementNS(SVG_NS, 'g');
+    this.svg.append(this.wireLayer, this.overlay);
+    this.world.appendChild(this.svg);
+    this.tooltip = document.createElement('div');
+    this.tooltip.className = 'pin-tooltip';
+    root.append(this.world, this.tooltip);
+    this.bindEvents();
+    this.applyTransform();
+  }
+
+  // ---------------------------------------------------------------- model
+
+  async load(project: Pick<ProjectData, 'parts' | 'wires'>) {
+    for (const v of this.views.values()) v.wrap.remove();
+    this.views.clear();
+    this.pinCache.clear();
+    this.parts = structuredClone(project.parts);
+    this.wires = structuredClone(project.wires);
+    this.selection = null;
+    this.drawing = null;
+    await Promise.all(this.parts.map((p) => this.createView(p)));
+    this.renderWires();
+    this.queueOccupancy();
+    this.events.select(null);
+  }
+
+  /** Load a circuit described by an example (parts may be anchored onto other parts' pins). */
+  async loadExample(ex: Example) {
+    const parts: PartData[] = ex.parts.map((p) => ({
+      id: p.id,
+      type: p.type,
+      x: p.x ?? 0,
+      y: p.y ?? 0,
+      rotate: p.rotate ?? 0,
+      props: { ...partDef(p.type).defaults, ...(p.props ?? {}) },
+    }));
+    const ref = (s: string): PinRef => {
+      const i = s.indexOf(':');
+      return { part: s.slice(0, i), pin: s.slice(i + 1) };
+    };
+    const wires: WireData[] = ex.wires.map(([a, b, color, points], i) => ({
+      id: `w${i + 1}`,
+      from: ref(a),
+      to: ref(b),
+      points: points ?? [],
+      color: color ?? this.defaultWireColor(ref(a), ref(b)),
+    }));
+    await this.load({ parts, wires: [] });
+    for (const spec of ex.parts) {
+      if (!spec.on && !spec.pinAt) continue;
+      const pin = spec.on?.[0] ?? spec.pinAt![0];
+      const part = this.getPart(spec.id)!;
+      const mine = this.pinsOf(part.id).find((p) => p.name === pin);
+      const target = spec.on
+        ? this.pinPos({ part: spec.on[1], pin: spec.on[2] })
+        : { x: spec.pinAt![1], y: spec.pinAt![2] };
+      if (!mine || !target) continue;
+      part.x += target.x - mine.x;
+      part.y += target.y - mine.y;
+      this.updateView(part);
+    }
+    this.wires = wires;
+    this.renderWires();
+    this.queueOccupancy();
+    this.clearHistory();
+  }
+
+  snapshotData() {
+    return { parts: structuredClone(this.parts), wires: structuredClone(this.wires) };
+  }
+
+  private checkpoint() {
+    this.undoStack.push(JSON.stringify({ parts: this.parts, wires: this.wires }));
+    if (this.undoStack.length > 100) this.undoStack.shift();
+    this.redoStack.length = 0;
+  }
+
+  async undo() {
+    if (this.running || !this.undoStack.length) return;
+    this.redoStack.push(JSON.stringify({ parts: this.parts, wires: this.wires }));
+    await this.load(JSON.parse(this.undoStack.pop()!));
+    this.events.change();
+  }
+
+  async redo() {
+    if (this.running || !this.redoStack.length) return;
+    this.undoStack.push(JSON.stringify({ parts: this.parts, wires: this.wires }));
+    await this.load(JSON.parse(this.redoStack.pop()!));
+    this.events.change();
+  }
+
+  clearHistory() {
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+  }
+
+  private nextId(type: string) {
+    const prefix = idPrefix(type);
+    let i = 1;
+    while (this.parts.some((p) => p.id === `${prefix}${i}`)) i++;
+    return `${prefix}${i}`;
+  }
+
+  /** Add a part centered on world point (x, y). */
+  async addPart(type: string, at: Point, props: Record<string, any> = {}) {
+    if (this.running) return;
+    this.checkpoint();
+    const def = partDef(type);
+    const part: PartData = { id: this.nextId(type), type, x: at.x, y: at.y, rotate: 0, props: { ...def.defaults, ...props } };
+    this.parts.push(part);
+    const view = await this.createView(part);
+    part.x = Math.round(at.x - view.w / 2);
+    part.y = Math.round(at.y - view.h / 2);
+    this.snapPart(part);
+    this.updateView(part);
+    this.select({ kind: 'part', id: part.id });
+    this.afterChange();
+    return part;
+  }
+
+  updateProps(id: string, patch: Record<string, any>, record = true) {
+    const part = this.parts.find((p) => p.id === id);
+    if (!part) return;
+    if (record) this.checkpoint();
+    Object.assign(part.props, patch);
+    const view = this.views.get(id);
+    if (view) {
+      partDef(part.type).apply?.(view.el, part.props);
+      this.remeasure(part);
+    }
+    this.afterChange();
+  }
+
+  getPart(id: string) {
+    return this.parts.find((p) => p.id === id);
+  }
+
+  elementOf(id: string) {
+    return this.views.get(id)?.el;
+  }
+
+  deleteSelection() {
+    if (this.running || !this.selection) return;
+    this.checkpoint();
+    if (this.selection.kind === 'part') {
+      const id = this.selection.id;
+      this.parts = this.parts.filter((p) => p.id !== id);
+      this.wires = this.wires.filter((w) => w.from.part !== id && w.to.part !== id);
+      this.views.get(id)?.wrap.remove();
+      this.views.delete(id);
+      this.pinCache.delete(id);
+    } else {
+      const id = this.selection.id;
+      this.wires = this.wires.filter((w) => w.id !== id);
+    }
+    this.select(null);
+    this.afterChange();
+  }
+
+  rotateSelection() {
+    if (this.running || this.selection?.kind !== 'part') return;
+    const part = this.getPart(this.selection.id);
+    if (!part) return;
+    this.checkpoint();
+    part.rotate = ((part.rotate + 90) % 360) as Rotation;
+    this.pinCache.delete(part.id);
+    this.updateView(part);
+    this.afterChange();
+  }
+
+  async duplicateSelection() {
+    if (this.running || this.selection?.kind !== 'part') return;
+    const part = this.getPart(this.selection.id);
+    if (!part) return;
+    const view = this.views.get(part.id)!;
+    const copy = await this.addPart(part.type, { x: part.x + view.w / 2 + 20, y: part.y + view.h / 2 + 20 }, structuredClone(part.props));
+    if (copy) {
+      copy.rotate = part.rotate;
+      this.pinCache.delete(copy.id);
+      this.updateView(copy);
+      this.afterChange();
+    }
+  }
+
+  setWireColor(id: string, color: string) {
+    const wire = this.wires.find((w) => w.id === id);
+    if (!wire) return;
+    this.checkpoint();
+    wire.color = color;
+    this.afterChange();
+  }
+
+  setRunning(running: boolean) {
+    this.running = running;
+    this.root.classList.toggle('running', running);
+    this.cancelWire();
+  }
+
+  setWarning(id: string, warning: string | undefined) {
+    const view = this.views.get(id);
+    if (!view) return;
+    if (warning) {
+      view.wrap.dataset.warning = '⚠';
+      view.wrap.title = warning;
+    } else {
+      delete view.wrap.dataset.warning;
+      view.wrap.removeAttribute('title');
+    }
+  }
+
+  private afterChange() {
+    this.renderWires();
+    this.queueOccupancy();
+    this.events.change();
+  }
+
+  select(sel: Selection) {
+    this.selection = sel;
+    for (const [id, v] of this.views) v.wrap.classList.toggle('selected', sel?.kind === 'part' && sel.id === id);
+    this.renderWires();
+    this.events.select(sel);
+  }
+
+  // ---------------------------------------------------------------- views
+
+  private async createView(part: PartData): Promise<PartView> {
+    const def = partDef(part.type);
+    const wrap = document.createElement('div');
+    wrap.className = 'part';
+    wrap.dataset.id = part.id;
+    wrap.dataset.type = part.type;
+    const el = createPartElement(part.type, part.props);
+    el.style.display = 'block';
+    const hit = document.createElement('div');
+    hit.className = 'hit';
+    wrap.append(el, hit);
+    this.world.insertBefore(wrap, this.svg);
+    const view: PartView = { wrap, el, w: 0, h: 0, localPins: [] };
+    this.views.set(part.id, view);
+    await (el as any).updateComplete;
+    def.apply?.(el, { ...def.defaults, ...part.props });
+    await (el as any).updateComplete;
+    this.measure(view);
+    this.updateView(part);
+    return view;
+  }
+
+  private measure(view: PartView) {
+    view.w = view.el.offsetWidth;
+    view.h = view.el.offsetHeight;
+    view.wrap.style.width = `${view.w}px`;
+    view.wrap.style.height = `${view.h}px`;
+    view.localPins = (view.el.pinInfo ?? []).map((p: any) => ({ name: p.name, x: p.x, y: p.y }));
+  }
+
+  private async remeasure(part: PartData) {
+    const view = this.views.get(part.id);
+    if (!view) return;
+    await view.el.updateComplete;
+    this.measure(view);
+    this.pinCache.delete(part.id);
+    this.updateView(part);
+    this.renderWires();
+  }
+
+  private updateView(part: PartData) {
+    const view = this.views.get(part.id);
+    if (!view) return;
+    view.wrap.style.transformOrigin = `${view.w / 2}px ${view.h / 2}px`;
+    view.wrap.style.transform = `translate(${part.x}px, ${part.y}px) rotate(${part.rotate}deg)`;
+    this.pinCache.delete(part.id);
+  }
+
+  /** World coordinates of a part's pins. */
+  pinsOf = (id: string): WorldPin[] => {
+    const cached = this.pinCache.get(id);
+    if (cached) return cached;
+    const part = this.getPart(id);
+    const view = this.views.get(id);
+    if (!part || !view) return [];
+    const cx = view.w / 2;
+    const cy = view.h / 2;
+    const rad = (part.rotate * Math.PI) / 180;
+    const cos = Math.round(Math.cos(rad));
+    const sin = Math.round(Math.sin(rad));
+    const pins = view.localPins.map((p) => {
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      return { name: p.name, x: part.x + cx + dx * cos - dy * sin, y: part.y + cy + dx * sin + dy * cos };
+    });
+    this.pinCache.set(id, pins);
+    return pins;
+  };
+
+  private pinPos(ref: PinRef): Point | null {
+    return this.pinsOf(ref.part).find((p) => p.name === ref.pin) ?? null;
+  }
+
+  private partBounds(part: PartData) {
+    const v = this.views.get(part.id)!;
+    const rotated = part.rotate === 90 || part.rotate === 270;
+    const w = rotated ? v.h : v.w;
+    const h = rotated ? v.w : v.h;
+    const cx = part.x + v.w / 2;
+    const cy = part.y + v.h / 2;
+    return { x: cx - w / 2, y: cy - h / 2, w, h };
+  }
+
+  /** Move a non-container part so that its nearest pin lands on another part's pin. */
+  private snapPart(part: PartData) {
+    if (partDef(part.type).container) return;
+    this.pinCache.delete(part.id);
+    const mine = this.pinsOf(part.id);
+    let best: { dx: number; dy: number; d: number } | null = null;
+    for (const other of this.parts) {
+      if (other.id === part.id) continue;
+      for (const op of this.pinsOf(other.id)) {
+        for (const p of mine) {
+          const dx = op.x - p.x;
+          const dy = op.y - p.y;
+          if (Math.abs(dx) > SNAP_DISTANCE || Math.abs(dy) > SNAP_DISTANCE) continue;
+          const d = Math.hypot(dx, dy);
+          if (d <= SNAP_DISTANCE && (!best || d < best.d)) best = { dx, dy, d };
+        }
+      }
+    }
+    if (best) {
+      part.x += best.dx;
+      part.y += best.dy;
+      this.pinCache.delete(part.id);
+    }
+  }
+
+  /** Parts plugged into a container part (they move along with it). */
+  private attachedTo(containerId: string): string[] {
+    const pairs = findPluggedPins(this.parts, this.pinsOf);
+    const result = new Set<string>();
+    for (const [a, b] of pairs) {
+      const pa = a.slice(0, a.indexOf(':'));
+      const pb = b.slice(0, b.indexOf(':'));
+      if (pa === containerId && !partDef(this.getPart(pb)!.type).container) result.add(pb);
+      if (pb === containerId && !partDef(this.getPart(pa)!.type).container) result.add(pa);
+    }
+    return [...result];
+  }
+
+  private queueOccupancy() {
+    if (this.occupancyQueued) return;
+    this.occupancyQueued = true;
+    requestAnimationFrame(() => {
+      this.occupancyQueued = false;
+      const occupied = new Map<string, Set<string>>();
+      for (const [a, b] of findPluggedPins(this.parts, this.pinsOf)) {
+        for (const key of [a, b]) {
+          const [part, pin] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+          if (!occupied.has(part)) occupied.set(part, new Set());
+          occupied.get(part)!.add(pin);
+        }
+      }
+      for (const part of this.parts) {
+        if (!part.type.startsWith('breadboard')) continue;
+        (this.views.get(part.id)?.el as BreadboardElement | undefined)?.setOccupied(occupied.get(part.id) ?? new Set());
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- wires
+
+  private defaultWireColor(from: PinRef, to: PinRef) {
+    const names = `${from.pin} ${to.pin}`.toUpperCase();
+    if (/GND|VSS|TN\.|BN\.|COM|^C$|\bK\b/.test(names)) return WIRE_COLORS[2];
+    if (/5V|VCC|VDD|V\+|TP\.|BP\.|3\.3V|VIN/.test(names)) return WIRE_COLORS[1];
+    return WIRE_COLORS[0];
+  }
+
+  private finishWire(to: PinRef) {
+    const d = this.drawing!;
+    if (d.from.part === to.part && d.from.pin === to.pin) return;
+    this.checkpoint();
+    let i = 1;
+    while (this.wires.some((w) => w.id === `w${i}`)) i++;
+    const wire: WireData = { id: `w${i}`, from: d.from, to, points: d.points, color: this.defaultWireColor(d.from, to) };
+    this.wires.push(wire);
+    this.drawing = null;
+    this.select({ kind: 'wire', id: wire.id });
+    this.afterChange();
+  }
+
+  private cancelWire() {
+    this.drawing = null;
+    this.renderOverlay();
+  }
+
+  private wirePath(points: Point[]) {
+    return points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  }
+
+  private wirePoints(w: WireData): Point[] | null {
+    const a = this.pinPos(w.from);
+    const b = this.pinPos(w.to);
+    if (!a || !b) return null;
+    return [a, ...w.points.map(([x, y]) => ({ x, y })), b];
+  }
+
+  renderWires() {
+    const frag = document.createDocumentFragment();
+    for (const w of this.wires) {
+      const pts = this.wirePoints(w);
+      if (!pts) continue;
+      const d = this.wirePath(pts);
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.classList.add('wire');
+      g.dataset.id = w.id;
+      const selected = this.selection?.kind === 'wire' && this.selection.id === w.id;
+      if (selected) g.classList.add('selected');
+      const mk = (cls: string, attrs: Record<string, string>) => {
+        const p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('class', cls);
+        p.setAttribute('d', d);
+        for (const [k, v] of Object.entries(attrs)) p.setAttribute(k, v);
+        g.appendChild(p);
+      };
+      mk('wire-outline', {});
+      mk('wire-core', { stroke: w.color });
+      mk('wire-hit', {});
+      for (const end of [pts[0], pts[pts.length - 1]]) {
+        const c = document.createElementNS(SVG_NS, 'circle');
+        c.setAttribute('class', 'wire-end');
+        c.setAttribute('cx', String(end.x));
+        c.setAttribute('cy', String(end.y));
+        c.setAttribute('r', '2.2');
+        c.setAttribute('fill', w.color);
+        g.appendChild(c);
+      }
+      if (selected && !this.running) {
+        w.points.forEach(([x, y], index) => {
+          const h = document.createElementNS(SVG_NS, 'circle');
+          h.setAttribute('class', 'wire-handle');
+          h.setAttribute('cx', String(x));
+          h.setAttribute('cy', String(y));
+          h.setAttribute('r', '3.5');
+          h.dataset.index = String(index);
+          g.appendChild(h);
+        });
+      }
+      frag.appendChild(g);
+    }
+    this.wireLayer.replaceChildren(frag);
+    this.renderOverlay();
+  }
+
+  private renderOverlay() {
+    const frag = document.createDocumentFragment();
+    if (this.drawing) {
+      const start = this.pinPos(this.drawing.from);
+      if (start) {
+        const pts = [start, ...this.drawing.points.map(([x, y]) => ({ x, y })), this.hoverPin?.pin ?? this.constrained(this.mouse)];
+        const p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('class', 'wire-draft');
+        p.setAttribute('d', this.wirePath(pts));
+        frag.appendChild(p);
+      }
+    }
+    if (this.hoverPin && !this.running) {
+      const c = document.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('class', 'pin-hover');
+      c.setAttribute('cx', String(this.hoverPin.pin.x));
+      c.setAttribute('cy', String(this.hoverPin.pin.y));
+      c.setAttribute('r', '4');
+      frag.appendChild(c);
+    }
+    this.overlay.replaceChildren(frag);
+  }
+
+  /** Snap a bend point to the grid; hold Shift for straight lines. */
+  private constrained(p: Point, shift = false): Point {
+    let x = Math.round(p.x / GRID) * GRID;
+    let y = Math.round(p.y / GRID) * GRID;
+    if (shift && this.drawing) {
+      const last = this.drawing.points.length
+        ? { x: this.drawing.points[this.drawing.points.length - 1][0], y: this.drawing.points[this.drawing.points.length - 1][1] }
+        : this.pinPos(this.drawing.from);
+      if (last) {
+        if (Math.abs(p.x - last.x) > Math.abs(p.y - last.y)) y = last.y;
+        else x = last.x;
+      }
+    }
+    return { x, y };
+  }
+
+  // ---------------------------------------------------------------- viewport
+
+  private applyTransform() {
+    this.world.style.transform = `translate(${this.pan.x}px, ${this.pan.y}px) scale(${this.zoom})`;
+    const g = 9.6 * this.zoom * 2;
+    this.root.style.backgroundSize = `${g}px ${g}px`;
+    this.root.style.backgroundPosition = `${this.pan.x}px ${this.pan.y}px`;
+  }
+
+  toWorld(clientX: number, clientY: number): Point {
+    const r = this.root.getBoundingClientRect();
+    return { x: (clientX - r.left - this.pan.x) / this.zoom, y: (clientY - r.top - this.pan.y) / this.zoom };
+  }
+
+  viewCenter(): Point {
+    const r = this.root.getBoundingClientRect();
+    return this.toWorld(r.left + r.width / 2, r.top + r.height / 2);
+  }
+
+  zoomBy(factor: number, clientX?: number, clientY?: number) {
+    const r = this.root.getBoundingClientRect();
+    const cx = clientX ?? r.left + r.width / 2;
+    const cy = clientY ?? r.top + r.height / 2;
+    const before = this.toWorld(cx, cy);
+    this.zoom = Math.min(4, Math.max(0.2, this.zoom * factor));
+    this.pan.x = cx - r.left - before.x * this.zoom;
+    this.pan.y = cy - r.top - before.y * this.zoom;
+    this.applyTransform();
+  }
+
+  fit() {
+    if (!this.parts.length) {
+      this.zoom = 1;
+      this.pan = { x: 40, y: 40 };
+      this.applyTransform();
+      return;
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of this.parts) {
+      if (!this.views.has(p.id)) continue;
+      const b = this.partBounds(p);
+      x0 = Math.min(x0, b.x);
+      y0 = Math.min(y0, b.y);
+      x1 = Math.max(x1, b.x + b.w);
+      y1 = Math.max(y1, b.y + b.h);
+    }
+    for (const w of this.wires) for (const [x, y] of w.points) {
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    const r = this.root.getBoundingClientRect();
+    const pad = 40;
+    this.zoom = Math.min(2, Math.max(0.2, Math.min((r.width - pad * 2) / (x1 - x0), (r.height - pad * 2) / (y1 - y0))));
+    this.pan.x = (r.width - (x1 - x0) * this.zoom) / 2 - x0 * this.zoom;
+    this.pan.y = (r.height - (y1 - y0) * this.zoom) / 2 - y0 * this.zoom;
+    this.applyTransform();
+  }
+
+  // ---------------------------------------------------------------- input
+
+  private findPin(p: Point): { part: string; pin: WorldPin } | null {
+    const base = Math.max(4.2, 6 / this.zoom);
+    let best: { part: string; pin: WorldPin; d: number } | null = null;
+    // Prefer pins of parts drawn on top (later in the list)
+    for (let i = this.parts.length - 1; i >= 0; i--) {
+      const part = this.parts[i];
+      // Breadboard holes are dense: use a smaller radius so the board stays draggable
+      const radius = part.type.startsWith('breadboard') ? Math.min(3.4, base) : base;
+      for (const pin of this.pinsOf(part.id)) {
+        const d = Math.hypot(pin.x - p.x, pin.y - p.y);
+        if (d <= radius && (!best || d < best.d - 0.5)) best = { part: part.id, pin, d };
+      }
+    }
+    return best;
+  }
+
+  private partLabel(id: string) {
+    const part = this.getPart(id);
+    return part ? `${part.id} (${partDef(part.type).label})` : id;
+  }
+
+  private setHover(hit: { part: string; pin: WorldPin } | null, clientX: number, clientY: number) {
+    const same = hit?.part === this.hoverPin?.part && hit?.pin.name === this.hoverPin?.pin.name;
+    this.hoverPin = hit;
+    if (hit && !this.running) {
+      const part = this.getPart(hit.part)!;
+      const label = partDef(part.type).pinLabels?.[hit.pin.name];
+      this.tooltip.textContent = `${this.partLabel(hit.part)} · ${hit.pin.name}${label ? ` — ${label}` : ''}`;
+      const r = this.root.getBoundingClientRect();
+      this.tooltip.style.transform = `translate(${clientX - r.left + 14}px, ${clientY - r.top + 14}px)`;
+      this.tooltip.style.display = 'block';
+    } else {
+      this.tooltip.style.display = 'none';
+    }
+    if (!same) {
+      this.highlightedBoard?.highlight(null);
+      this.highlightedBoard = null;
+      if (hit && !this.running && this.getPart(hit.part)!.type.startsWith('breadboard')) {
+        this.highlightedBoard = this.views.get(hit.part)!.el as BreadboardElement;
+        this.highlightedBoard.highlight(hit.pin.name);
+      }
+    }
+  }
+
+  private bindEvents() {
+    const root = this.root;
+    root.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.drawing) this.cancelWire();
+    });
+
+    root.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) return;
+      const target = e.target as Element;
+      const world = this.toWorld(e.clientX, e.clientY);
+      this.mouse = world;
+      const partEl = target.closest('.part') as HTMLElement | null;
+      const wireEl = target.closest('.wire') as SVGGElement | null;
+
+      if (e.button === 1) {
+        this.startPan(e);
+        return;
+      }
+
+      if (this.running) {
+        // Let the part's own element handle the pointer (buttons, knobs...)
+        if (partEl) this.select({ kind: 'part', id: partEl.dataset.id! });
+        else if (!wireEl) this.startPan(e);
+        return;
+      }
+
+      // Bend-point handles of the selected wire
+      if (target.classList.contains('wire-handle') && wireEl) {
+        this.checkpoint();
+        this.drag = { kind: 'wire-point', wire: wireEl.dataset.id!, index: Number((target as SVGElement).dataset.index), moved: false };
+        root.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      const pin = this.findPin(world);
+      if (pin) {
+        e.preventDefault();
+        if (this.drawing) this.finishWire({ part: pin.part, pin: pin.pin.name });
+        else {
+          this.drawing = { from: { part: pin.part, pin: pin.pin.name }, points: [] };
+          this.select(null);
+          this.renderOverlay();
+        }
+        return;
+      }
+
+      if (this.drawing) {
+        const p = this.constrained(world, e.shiftKey);
+        this.drawing.points.push([p.x, p.y]);
+        this.renderOverlay();
+        return;
+      }
+
+      if (wireEl) {
+        this.select({ kind: 'wire', id: wireEl.dataset.id! });
+        return;
+      }
+
+      if (partEl) {
+        const id = partEl.dataset.id!;
+        const part = this.getPart(id)!;
+        this.select({ kind: 'part', id });
+        // Bring to front
+        this.parts = [...this.parts.filter((p) => p !== part), part];
+        this.world.insertBefore(this.views.get(id)!.wrap, this.svg);
+        const ids = [id, ...(partDef(part.type).container ? this.attachedTo(id) : [])];
+        const orig = new Map(ids.map((pid) => {
+          const p = this.getPart(pid)!;
+          return [pid, { x: p.x, y: p.y }];
+        }));
+        const idSet = new Set(ids);
+        const wirePoints = new Map(
+          this.wires
+            .filter((w) => idSet.has(w.from.part) && idSet.has(w.to.part) && w.points.length)
+            .map((w) => [w.id, w.points.map(([x, y]) => [x, y] as [number, number])]),
+        );
+        this.checkpoint();
+        this.drag = { kind: 'parts', start: world, orig, wirePoints, moved: false, primary: id };
+        root.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      this.select(null);
+      this.startPan(e);
+    });
+
+    root.addEventListener('pointermove', (e) => {
+      const world = this.toWorld(e.clientX, e.clientY);
+      this.mouse = world;
+      const d = this.drag;
+      if (d?.kind === 'pan') {
+        this.pan.x = d.px + e.clientX - d.sx;
+        this.pan.y = d.py + e.clientY - d.sy;
+        this.applyTransform();
+        return;
+      }
+      if (d?.kind === 'parts') {
+        const dx = world.x - d.start.x;
+        const dy = world.y - d.start.y;
+        if (!d.moved && Math.hypot(dx, dy) < 2) return;
+        d.moved = true;
+        for (const [id, o] of d.orig) {
+          const p = this.getPart(id)!;
+          p.x = Math.round(o.x + dx);
+          p.y = Math.round(o.y + dy);
+          this.updateView(p);
+        }
+        for (const [wid, pts] of d.wirePoints) {
+          const w = this.wires.find((w) => w.id === wid);
+          if (w) w.points = pts.map(([x, y]) => [x + dx, y + dy]);
+        }
+        this.renderWires();
+        return;
+      }
+      if (d?.kind === 'wire-point') {
+        const w = this.wires.find((w) => w.id === d.wire);
+        if (w) {
+          const p = this.constrained(world);
+          w.points[d.index] = [p.x, p.y];
+          d.moved = true;
+          this.renderWires();
+        }
+        return;
+      }
+      this.setHover(this.running ? null : this.findPin(world), e.clientX, e.clientY);
+      if (this.drawing) this.renderOverlay();
+      else this.renderOverlay();
+    });
+
+    const endDrag = (e: PointerEvent) => {
+      const d = this.drag;
+      this.drag = null;
+      if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId);
+      if (d?.kind === 'parts') {
+        if (!d.moved) {
+          this.undoStack.pop();
+          return;
+        }
+        const primary = this.getPart(d.primary)!;
+        const before = { x: primary.x, y: primary.y };
+        this.snapPart(primary);
+        const sdx = primary.x - before.x;
+        const sdy = primary.y - before.y;
+        if (sdx || sdy) {
+          // Container moves carry their attached parts; keep them aligned
+          for (const id of d.orig.keys()) {
+            if (id === primary.id) continue;
+            const p = this.getPart(id)!;
+            p.x += sdx;
+            p.y += sdy;
+          }
+        }
+        for (const id of d.orig.keys()) this.updateView(this.getPart(id)!);
+        this.afterChange();
+      } else if (d?.kind === 'wire-point') {
+        if (d.moved) this.afterChange();
+        else this.undoStack.pop();
+      }
+    };
+    root.addEventListener('pointerup', endDrag);
+    root.addEventListener('pointercancel', endDrag);
+    root.addEventListener('pointerleave', () => this.setHover(null, 0, 0));
+
+    root.addEventListener('dblclick', (e) => {
+      if (this.running) return;
+      const target = e.target as Element;
+      const wireEl = target.closest('.wire') as SVGGElement | null;
+      if (!wireEl) return;
+      const w = this.wires.find((w) => w.id === wireEl.dataset.id);
+      if (!w) return;
+      if (target.classList.contains('wire-handle')) {
+        this.checkpoint();
+        w.points.splice(Number((target as SVGElement).dataset.index), 1);
+        this.afterChange();
+        return;
+      }
+      // Insert a bend point on the closest segment
+      const pts = this.wirePoints(w);
+      if (!pts) return;
+      const m = this.toWorld(e.clientX, e.clientY);
+      let bestIndex = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const d = distToSegment(m, pts[i], pts[i + 1]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIndex = i;
+        }
+      }
+      this.checkpoint();
+      const p = this.constrained(m);
+      w.points.splice(bestIndex, 0, [p.x, p.y]);
+      this.select({ kind: 'wire', id: w.id });
+      this.afterChange();
+    });
+
+    root.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (e.ctrlKey || Math.abs(e.deltaY) > 0) this.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);
+      },
+      { passive: false },
+    );
+
+    // Drag & drop from the component palette
+    root.addEventListener('dragover', (e) => {
+      if (e.dataTransfer?.types.includes('application/x-part')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    });
+    root.addEventListener('drop', (e) => {
+      const type = e.dataTransfer?.getData('application/x-part');
+      if (!type || !PARTS.some((p) => p.type === type)) return;
+      e.preventDefault();
+      this.addPart(type, this.toWorld(e.clientX, e.clientY));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, .cm-editor, [contenteditable]')) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'Escape') {
+        this.cancelWire();
+        this.select(null);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.selection) {
+        e.preventDefault();
+        this.deleteSelection();
+      } else if (e.key.toLowerCase() === 'r' && !mod) {
+        this.rotateSelection();
+      } else if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) this.redo();
+        else this.undo();
+      } else if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        this.redo();
+      } else if (mod && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        this.duplicateSelection();
+      }
+    });
+  }
+
+  private startPan(e: PointerEvent) {
+    this.drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, px: this.pan.x, py: this.pan.y };
+    this.root.setPointerCapture(e.pointerId);
+  }
+}
+
+function distToSegment(p: Point, a: Point, b: Point) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+export { PLUG_DISTANCE };

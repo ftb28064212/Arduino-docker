@@ -1,0 +1,487 @@
+import './styles.css';
+import { CircuitEditor } from './circuit/editor';
+import { partDef } from './circuit/parts';
+import { CodeEditor } from './ui/code-editor';
+import { buildPalette } from './ui/palette';
+import { Inspector } from './ui/inspector';
+import { SerialMonitor } from './ui/serial';
+import { Simulation } from './sim/simulation';
+import { api } from './api';
+import { EMPTY_SKETCH, EXAMPLES } from './examples';
+import type { ProjectData } from './types';
+
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const STORAGE_KEY = 'arduino-sim-lab:project';
+
+// ------------------------------------------------------------------ state
+
+let projectName = 'My circuit';
+let sim: Simulation | null = null;
+let lastBuild: { code: string; fqbn: string; hex: string } | null = null;
+let starting = false;
+
+const output = $('#output');
+function log(text: string, cls = '') {
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = text;
+  output.appendChild(line);
+  output.scrollTop = output.scrollHeight;
+}
+function showTab(name: string) {
+  document.querySelectorAll<HTMLElement>('.console .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll<HTMLElement>('.console .tab-body').forEach((b) => (b.hidden = b.dataset.tab !== name));
+}
+document.querySelectorAll<HTMLElement>('.console .tab').forEach((t) => (t.onclick = () => showTab(t.dataset.tab!)));
+
+// ------------------------------------------------------------------ editors
+
+const editor = new CircuitEditor($('#canvas'), {
+  change: () => {
+    scheduleAutosave();
+    updateBoardLabel();
+  },
+  select: (sel) => inspector.render(sel),
+});
+
+const inspector = new Inspector($('#inspector'), editor, {
+  propChanged: (_id, prop) => {
+    if (prop.live) sim?.markDirty();
+  },
+  action: (id, key) => sim?.action(id, key),
+  isRunning: () => !!sim,
+});
+
+const code = new CodeEditor($('#code-editor'), EMPTY_SKETCH, () => {
+  scheduleAutosave();
+});
+
+const serial = new SerialMonitor($('#serial'), (text) => {
+  if (!sim) return false;
+  sim.serialWrite(text);
+  return true;
+});
+
+buildPalette($('#palette'), (type) => editor.addPart(type, editor.viewCenter()));
+
+// ------------------------------------------------------------------ project
+
+function currentProject(): ProjectData {
+  const { parts, wires } = editor.snapshotData();
+  return { version: 1, name: projectName, code: code.code, parts, wires };
+}
+
+async function loadProject(p: ProjectData) {
+  if (sim) stopSimulation();
+  projectName = p.name || 'Untitled';
+  $<HTMLInputElement>('#project-name').value = projectName;
+  code.code = p.code ?? EMPTY_SKETCH;
+  await editor.load({ parts: p.parts ?? [], wires: p.wires ?? [] });
+  editor.clearHistory();
+  editor.fit();
+  updateBoardLabel();
+  lastBuild = null;
+  code.showDiagnostics([]);
+}
+
+let autosaveTimer = 0;
+function scheduleAutosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = window.setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(currentProject()));
+    } catch {
+      /* storage full or disabled */
+    }
+  }, 500);
+}
+
+function boardFqbn(): string | null {
+  for (const p of editor.parts) {
+    const b = partDef(p.type).board;
+    if (b) return b.fqbn;
+  }
+  return null;
+}
+
+function updateBoardLabel() {
+  const board = editor.parts.find((p) => partDef(p.type).board);
+  $('#board-label').textContent = board ? `→ ${partDef(board.type).label}` : '(no board in circuit)';
+}
+
+$<HTMLInputElement>('#project-name').addEventListener('change', (e) => {
+  projectName = (e.target as HTMLInputElement).value.trim() || 'Untitled';
+  scheduleAutosave();
+});
+
+// ------------------------------------------------------------------ compile & simulate
+
+async function compile(): Promise<string | null> {
+  const fqbn = boardFqbn() ?? 'arduino:avr:uno';
+  const source = code.code;
+  if (lastBuild && lastBuild.code === source && lastBuild.fqbn === fqbn) return lastBuild.hex;
+  showTab('output');
+  output.replaceChildren();
+  log(`Compiling for ${fqbn}…`, 'muted');
+  const t0 = performance.now();
+  try {
+    const result = await api.compile(source, fqbn);
+    code.showDiagnostics(result.diagnostics);
+    if (result.output.trim()) log(result.output.trim(), result.ok ? '' : 'error');
+    if (!result.ok || !result.hex) {
+      log('Compilation failed.', 'error');
+      return null;
+    }
+    log(`Done in ${((performance.now() - t0) / 1000).toFixed(1)} s${result.cached ? ' (cached)' : ''}.`, 'ok');
+    lastBuild = { code: source, fqbn, hex: result.hex };
+    return result.hex;
+  } catch (e) {
+    log(`Could not reach the compiler: ${(e as Error).message}`, 'error');
+    return null;
+  }
+}
+
+function setSimUi(running: boolean, label?: string) {
+  const btn = $<HTMLButtonElement>('#btn-sim');
+  btn.textContent = label ?? (running ? '■ Stop Simulation' : '▶ Start Simulation');
+  btn.classList.toggle('stop', running);
+  $<HTMLButtonElement>('#btn-restart').disabled = !running;
+  $('#status-state').textContent = running ? 'Running' : 'Stopped';
+  $('#status-state').className = running ? 'running' : '';
+  if (!running) {
+    $('#status-time').textContent = '';
+    $('#status-speed').textContent = '';
+  }
+  document.body.classList.toggle('sim-running', running);
+}
+
+async function startSimulation() {
+  if (sim || starting) return;
+  if (!boardFqbn()) {
+    alertDialog('No Arduino', 'Drag an Arduino Uno or Nano from the component list onto the canvas first.');
+    return;
+  }
+  starting = true;
+  setSimUi(false, '… Compiling');
+  $<HTMLButtonElement>('#btn-sim').disabled = true;
+  try {
+    const hex = await compile();
+    if (!hex) return;
+    serial.clear();
+    showTab('serial');
+    sim = new Simulation({
+      parts: editor.parts,
+      wires: editor.wires,
+      hex,
+      elementOf: (id) => editor.elementOf(id),
+      pinsOf: editor.pinsOf,
+      onSerial: (text) => serial.write(text),
+      onStatus: ({ speed, time }) => {
+        $('#status-time').textContent = `t = ${time.toFixed(2)} s`;
+        const pct = Math.round(speed * 100);
+        $('#status-speed').textContent = `speed ${pct}%`;
+        $('#status-speed').className = pct < 90 ? 'slow' : '';
+      },
+      onWarning: (id, warning) => editor.setWarning(id, warning),
+      log: (msg) => log(msg),
+    });
+    editor.setRunning(true);
+    sim.start();
+    setSimUi(true);
+    inspector.render(editor.selection);
+  } catch (e) {
+    log((e as Error).message, 'error');
+    showTab('output');
+    sim = null;
+  } finally {
+    starting = false;
+    $<HTMLButtonElement>('#btn-sim').disabled = false;
+    if (!sim) setSimUi(false);
+  }
+}
+
+function stopSimulation() {
+  sim?.stop();
+  sim = null;
+  editor.setRunning(false);
+  setSimUi(false);
+  inspector.render(editor.selection);
+}
+
+$('#btn-sim').onclick = () => (sim ? stopSimulation() : startSimulation());
+$('#btn-restart').onclick = async () => {
+  stopSimulation();
+  await startSimulation();
+};
+$('#btn-verify').onclick = async () => {
+  lastBuild = null;
+  await compile();
+};
+
+// ------------------------------------------------------------------ dialogs
+
+const dialog = $<HTMLDialogElement>('#dialog');
+function openDialog(html: string): HTMLElement {
+  const body = $('#dialog-body');
+  body.innerHTML = `<button class="dialog-close" title="Close">✕</button>${html}`;
+  body.querySelector<HTMLButtonElement>('.dialog-close')!.onclick = () => dialog.close();
+  dialog.showModal();
+  return body;
+}
+function alertDialog(title: string, text: string) {
+  const body = openDialog(`<h2></h2><p></p><div class="actions"><button class="primary">OK</button></div>`);
+  body.querySelector('h2')!.textContent = title;
+  body.querySelector('p')!.textContent = text;
+  body.querySelector<HTMLButtonElement>('.actions button')!.onclick = () => dialog.close();
+}
+dialog.addEventListener('click', (e) => {
+  if (e.target === dialog) dialog.close();
+});
+
+// ------------------------------------------------------------------ toolbar actions
+
+$('#btn-new').onclick = async () => {
+  if (!confirm('Start a new project? Unsaved changes in the current one will be lost.')) return;
+  await loadProject({
+    version: 1,
+    name: 'Untitled',
+    code: EMPTY_SKETCH,
+    parts: [{ id: 'uno1', type: 'arduino-uno', x: 0, y: 0, rotate: 0, props: {} }],
+    wires: [],
+  });
+};
+
+const examplesMenu = $('#examples-menu');
+for (const ex of EXAMPLES) {
+  const b = document.createElement('button');
+  b.innerHTML = `<strong></strong><small></small>`;
+  b.querySelector('strong')!.textContent = ex.name;
+  b.querySelector('small')!.textContent = ex.description;
+  b.onclick = async () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (sim) stopSimulation();
+    projectName = ex.name;
+    $<HTMLInputElement>('#project-name').value = projectName;
+    code.code = ex.code;
+    await editor.loadExample(ex);
+    editor.fit();
+    lastBuild = null;
+    code.showDiagnostics([]);
+    updateBoardLabel();
+    scheduleAutosave();
+  };
+  examplesMenu.appendChild(b);
+}
+
+async function saveToServer() {
+  try {
+    await api.saveProject(currentProject());
+    log(`Saved project "${projectName}".`, 'ok');
+    flash(`Saved “${projectName}”`);
+  } catch (e) {
+    alertDialog('Save failed', (e as Error).message);
+  }
+}
+$('#btn-save').onclick = saveToServer;
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    saveToServer();
+  }
+});
+
+$('#btn-open').onclick = async () => {
+  const body = openDialog(`<h2>Open project</h2><div class="project-list"><p class="muted">Loading…</p></div>`);
+  const list = body.querySelector('.project-list')!;
+  try {
+    const { projects } = await api.listProjects();
+    list.replaceChildren();
+    if (!projects.length) list.innerHTML = '<p class="muted">No saved projects yet. Use “Save” to store one on the server.</p>';
+    for (const p of projects) {
+      const row = document.createElement('div');
+      row.className = 'project-row';
+      row.innerHTML = `<button class="open"><strong></strong><small></small></button><button class="danger del" title="Delete">🗑</button>`;
+      row.querySelector('strong')!.textContent = p.name;
+      row.querySelector('small')!.textContent = new Date(p.updated).toLocaleString();
+      row.querySelector<HTMLButtonElement>('.open')!.onclick = async () => {
+        dialog.close();
+        await loadProject(await api.loadProject(p.name));
+        scheduleAutosave();
+      };
+      row.querySelector<HTMLButtonElement>('.del')!.onclick = async () => {
+        if (!confirm(`Delete "${p.name}"?`)) return;
+        await api.deleteProject(p.name);
+        row.remove();
+      };
+      list.appendChild(row);
+    }
+  } catch (e) {
+    list.textContent = `Could not load projects: ${(e as Error).message}`;
+  }
+};
+
+function download(filename: string, content: string, type = 'application/json') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const safeName = () => projectName.replace(/[^\w.-]+/g, '_') || 'project';
+$('#btn-export').onclick = () => download(`${safeName()}.json`, JSON.stringify(currentProject(), null, 2));
+$('#btn-export-ino').onclick = () => download(`${safeName()}.ino`, code.code, 'text/plain');
+$('#btn-export-hex').onclick = async () => {
+  const hex = await compile();
+  if (hex) download(`${safeName()}.hex`, hex, 'text/plain');
+};
+$('#btn-import').onclick = () => $<HTMLInputElement>('#file-input').click();
+$<HTMLInputElement>('#file-input').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text()) as ProjectData;
+    if (!Array.isArray(data.parts)) throw new Error('Not a project file');
+    await loadProject(data);
+    scheduleAutosave();
+  } catch (err) {
+    alertDialog('Import failed', (err as Error).message);
+  }
+});
+
+$('#btn-libraries').onclick = async () => {
+  const body = openDialog(`
+    <h2>Libraries</h2>
+    <p class="muted">Libraries are installed into the compiler inside the Docker container with arduino-cli.</p>
+    <div class="lib-search"><input type="search" placeholder="Search the Arduino library index (e.g. Adafruit NeoPixel)" /><button class="primary">Search</button></div>
+    <div class="lib-results"></div>
+    <h3>Installed</h3>
+    <div class="lib-installed"><p class="muted">Loading…</p></div>`);
+  const installed = body.querySelector('.lib-installed')!;
+  const results = body.querySelector('.lib-results')!;
+  const input = body.querySelector<HTMLInputElement>('input')!;
+  const refresh = async () => {
+    try {
+      const { libraries } = await api.installedLibraries();
+      installed.replaceChildren();
+      if (!libraries.length) installed.innerHTML = '<p class="muted">None</p>';
+      for (const l of libraries) {
+        const row = document.createElement('div');
+        row.className = 'lib-row';
+        row.innerHTML = `<div><strong></strong> <span class="muted"></span><br/><small></small></div>`;
+        row.querySelector('strong')!.textContent = l.name;
+        row.querySelector('span')!.textContent = l.version;
+        row.querySelector('small')!.textContent = l.sentence ?? '';
+        installed.appendChild(row);
+      }
+    } catch (e) {
+      installed.textContent = (e as Error).message;
+    }
+  };
+  const search = async () => {
+    const q = input.value.trim();
+    if (!q) return;
+    results.innerHTML = '<p class="muted">Searching…</p>';
+    try {
+      const { libraries } = await api.searchLibraries(q);
+      results.replaceChildren();
+      if (!libraries.length) results.innerHTML = '<p class="muted">No results.</p>';
+      for (const l of libraries) {
+        const row = document.createElement('div');
+        row.className = 'lib-row';
+        row.innerHTML = `<div><strong></strong> <span class="muted"></span><br/><small></small></div><button>Install</button>`;
+        row.querySelector('strong')!.textContent = l.name;
+        row.querySelector('span')!.textContent = l.version;
+        row.querySelector('small')!.textContent = l.sentence ?? '';
+        const btn = row.querySelector('button')!;
+        btn.onclick = async () => {
+          btn.disabled = true;
+          btn.textContent = 'Installing…';
+          try {
+            const r = await api.installLibrary(l.name);
+            btn.textContent = r.ok ? 'Installed ✓' : 'Failed';
+            if (!r.ok) alert(r.output);
+            lastBuild = null;
+            refresh();
+          } catch (e) {
+            btn.textContent = 'Failed';
+            alert((e as Error).message);
+          }
+        };
+        results.appendChild(row);
+      }
+    } catch (e) {
+      results.textContent = (e as Error).message;
+    }
+  };
+  body.querySelector<HTMLButtonElement>('.lib-search button')!.onclick = search;
+  input.addEventListener('keydown', (e) => e.key === 'Enter' && search());
+  refresh();
+};
+
+$('#btn-undo').onclick = () => editor.undo();
+$('#btn-redo').onclick = () => editor.redo();
+$('#zoom-in').onclick = () => editor.zoomBy(1.25);
+$('#zoom-out').onclick = () => editor.zoomBy(0.8);
+$('#zoom-fit').onclick = () => editor.fit();
+
+// Code panel toggle & resizable splitter
+$('#btn-code').onclick = () => {
+  const panel = $('#code-panel');
+  const hidden = panel.classList.toggle('collapsed');
+  $('#splitter').hidden = hidden;
+  $('#btn-code').classList.toggle('active', !hidden);
+};
+{
+  const splitter = $('#splitter');
+  const panel = $('#code-panel');
+  splitter.addEventListener('pointerdown', (e) => {
+    splitter.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startW = panel.getBoundingClientRect().width;
+    const move = (ev: PointerEvent) => {
+      const w = Math.min(window.innerWidth * 0.7, Math.max(280, startW - (ev.clientX - startX)));
+      panel.style.width = `${w}px`;
+    };
+    const up = () => {
+      splitter.removeEventListener('pointermove', move);
+      splitter.removeEventListener('pointerup', up);
+    };
+    splitter.addEventListener('pointermove', move);
+    splitter.addEventListener('pointerup', up);
+  });
+}
+
+function flash(text: string) {
+  const el = document.createElement('div');
+  el.className = 'flash';
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1800);
+}
+
+// ------------------------------------------------------------------ boot
+
+(async () => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  let restored = false;
+  if (saved) {
+    try {
+      await loadProject(JSON.parse(saved));
+      restored = true;
+    } catch {
+      /* ignore corrupted autosave */
+    }
+  }
+  if (!restored) {
+    const ex = EXAMPLES[0];
+    projectName = ex.name;
+    $<HTMLInputElement>('#project-name').value = projectName;
+    code.code = ex.code;
+    await editor.loadExample(ex);
+    editor.fit();
+    updateBoardLabel();
+  }
+  (window as any).__app = { editor, code, get sim() { return sim; } };
+})();

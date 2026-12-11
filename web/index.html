@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arduino Sim Lab</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23008184'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'>∞</text></svg>" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="brand"><span class="logo">∞</span> Arduino Sim Lab</div>
+      <input id="project-name" class="project-name" spellcheck="false" title="Project name" />
+      <div class="group">
+        <button id="btn-new" title="New project">New</button>
+        <div class="menu">
+          <button id="btn-examples">Examples ▾</button>
+          <div class="menu-list" id="examples-menu"></div>
+        </div>
+        <button id="btn-open" title="Open a saved project">Open</button>
+        <button id="btn-save" title="Save to the server (Ctrl+S)">Save</button>
+        <div class="menu">
+          <button id="btn-file">File ▾</button>
+          <div class="menu-list">
+            <button id="btn-export">Download project (.json)</button>
+            <button id="btn-import">Import project (.json)…</button>
+            <button id="btn-export-ino">Download sketch (.ino)</button>
+            <button id="btn-export-hex">Download compiled firmware (.hex)</button>
+          </div>
+        </div>
+        <button id="btn-libraries" title="Arduino libraries">Libraries</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="group">
+        <button id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
+        <button id="btn-redo" title="Redo (Ctrl+Y)">↷</button>
+      </div>
+      <div class="group sim-controls">
+        <button id="btn-sim" class="primary big">▶ Start Simulation</button>
+        <button id="btn-restart" title="Restart the Arduino" disabled>⟲</button>
+      </div>
+      <button id="btn-code" class="toggle active" title="Show/hide the code panel">&lt;/&gt; Code</button>
+      <input type="file" id="file-input" accept=".json,application/json" hidden />
+    </header>
+
+    <main>
+      <aside id="palette" class="palette"></aside>
+      <section class="workspace">
+        <div id="canvas"></div>
+        <div id="inspector" class="inspector" hidden></div>
+        <div class="zoom-controls">
+          <button id="zoom-in" title="Zoom in">+</button>
+          <button id="zoom-out" title="Zoom out">−</button>
+          <button id="zoom-fit" title="Zoom to fit">⤢</button>
+        </div>
+        <div class="statusbar">
+          <span id="status-state">Stopped</span>
+          <span id="status-time"></span>
+          <span id="status-speed"></span>
+          <span class="help">Drag parts from the left · Click a pin to start a wire, click another pin to finish (click empty space for bends, Shift = straight, Esc = cancel) · R rotate · Del delete · Wheel zoom · Drag background to pan</span>
+        </div>
+      </section>
+      <div class="splitter" id="splitter"></div>
+      <section class="code-panel" id="code-panel">
+        <div class="code-header">
+          <span class="filename">sketch.ino</span>
+          <span id="board-label" class="muted"></span>
+          <div class="spacer"></div>
+          <button id="btn-verify" title="Compile the sketch">✓ Verify</button>
+        </div>
+        <div id="code-editor" class="code-editor"></div>
+        <div class="console">
+          <div class="tabs">
+            <button class="tab active" data-tab="serial">Serial Monitor</button>
+            <button class="tab" data-tab="output">Output</button>
+          </div>
+          <div class="tab-body" data-tab="serial" id="serial"></div>
+          <div class="tab-body" data-tab="output" hidden><pre id="output" class="output"></pre></div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="dialog"><div id="dialog-body"></div></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+services:
+  arduino-sim:
+    build: .
+    image: arduino-sim-lab
+    ports:
+      - "8080:8080"
+    volumes:
+      # Saved projects
+      - projects:/data
+      # Libraries installed from the UI survive container re-creation
+      - libraries:/opt/arduino/user
+    environment:
+      # Set to "false" to stop users from installing libraries
+      ALLOW_LIBRARY_INSTALL: "true"
+      COMPILE_CONCURRENCY: "2"
+    restart: unless-stopped
+
+volumes:
+  projects:
+  libraries:
