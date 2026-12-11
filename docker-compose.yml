@@ -3,10 +3,10 @@ services:
     build: .
     image: arduino-sim-lab
     ports:
-      # "HOST:CONTAINER" - if port 8080 is already used on this machine (for example by
-      # another container), change only the first number, e.g. "9090:8080", and then
-      # open http://<this-machine>:9090 instead.
-      - "8080:8080"
+      # The port on this machine is 8080 unless set otherwise in a file named .env next to
+      # this one, e.g. HOST_PORT=9090 (see README, step 3). Set it there rather than here,
+      # so "git pull" never conflicts with your setting.
+      - "${HOST_PORT:-8080}:8080"
     volumes:
       # Saved projects
       - projects:/data

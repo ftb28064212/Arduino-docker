@@ -73,19 +73,15 @@ To see which ports your existing containers use:
 docker ps --format "table {{.Names}}\t{{.Ports}}"
 ```
 
-To pick another port, open `docker-compose.yml` in a text editor:
+To pick another port, create a file named `.env` in the `Arduino-docker` folder that holds the port number. For example, to use port 9090:
 
 ```bash
-nano docker-compose.yml
+echo "HOST_PORT=9090" > .env
 ```
 
-Find this line:
+Then use your new port number in the address in step 5. Keep the port in this `.env` file rather than editing `docker-compose.yml`: Git ignores `.env`, so your setting survives updates and never blocks `git pull`.
 
-```yaml
-      - "8080:8080"
-```
-
-Change only the **first** number, for example to `"9090:8080"`. The second number is the port inside the container and must stay `8080`. Save with `Ctrl+O`, press Enter, and exit with `Ctrl+X`. Then use your new port number in the address in step 5.
+To check which port is set, run `cat .env`. To go back to 8080, delete the file with `rm .env`.
 
 ### 4. Build and start the simulator
 
@@ -109,6 +105,8 @@ Run these inside the `Arduino-docker` folder.
 | Stop the simulator | `docker compose down` |
 | Start it again | `docker compose up -d` |
 | Update to the newest version | `git pull` and then `docker compose up -d --build` |
+
+If `git pull` stops with `Your local changes to the following files would be overwritten by merge`, you changed one of the project's files (most often `docker-compose.yml`, to set the port). Run `git checkout -- docker-compose.yml` (with the file name from the message) to undo your change to that file, run `git pull` again, and set the port in `.env` as described in step 3.
 
 Your saved projects and the libraries you install are kept in Docker volumes, so stopping, updating or rebuilding does not delete them.
 

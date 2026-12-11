@@ -3,3 +3,4 @@ dist
 data
 *.png
 !docs/*.png
+.env
