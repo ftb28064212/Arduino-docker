@@ -262,3 +262,81 @@ dialog::backdrop { background: rgba(15,22,28,.45); }
   .code-panel { width: 380px; }
   .statusbar .help { display: none; }
 }
+
+/* ---------------------------------------------------------------- dark mode
+   A muted slate rather than near-black: parts are drawn in real-world colours
+   (black ICs and modules, dark wires, white breadboards), so the canvas stays a
+   mid grey that both dark and light parts stand out against. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --accent: #26a9ad;
+  --accent-dark: #1d9296;
+  --danger: #ff8a80;
+  --bg: #2b3138;
+  --panel: #333a42;
+  --raised: #3c444d;
+  --border: #4a535d;
+  --text: #e4e9ed;
+  --muted: #a2adb8;
+  --toolbar: #1f262d;
+}
+[data-theme='dark'] button,
+[data-theme='dark'] input,
+[data-theme='dark'] select { background: var(--raised); border-color: var(--border); color: var(--text); }
+[data-theme='dark'] button:hover:not(:disabled) { background: #46505a; border-color: #5d6874; }
+[data-theme='dark'] button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme='dark'] button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+[data-theme='dark'] .toolbar button { background: #2f3a44; color: #e8eef2; border-color: #42515d; }
+[data-theme='dark'] .toolbar button:hover:not(:disabled) { background: #394753; border-color: #52636f; }
+[data-theme='dark'] .toolbar button.primary { background: #00979c; border-color: #00979c; color: #fff; }
+[data-theme='dark'] .toolbar button.primary:hover:not(:disabled) { background: #00a9ae; }
+[data-theme='dark'] .toolbar button.primary.stop { background: #d84315; border-color: #d84315; }
+[data-theme='dark'] .toolbar button.toggle.active { background: #3f5463; }
+[data-theme='dark'] .project-name { background: transparent; border-color: transparent; color: #fff; }
+[data-theme='dark'] .project-name:hover, [data-theme='dark'] .project-name:focus { background: #2a343d; border-color: #52636f; }
+[data-theme='dark'] .menu-list { background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+[data-theme='dark'] .menu-list button { background: none; }
+[data-theme='dark'] .menu-list button:hover { background: #3d4a52 !important; }
+
+[data-theme='dark'] .palette h3:hover { background: var(--raised); }
+[data-theme='dark'] .palette h3 .count { background: var(--raised); }
+[data-theme='dark'] .palette section { border-bottom-color: var(--border); }
+/* Tiles keep a lighter backing so the part previews read as they do on the canvas */
+[data-theme='dark'] .tile { background: #4b545e; border-color: #58626d; }
+[data-theme='dark'] .tile:hover { border-color: var(--accent); box-shadow: 0 1px 6px rgba(38,169,173,.35); }
+
+[data-theme='dark'] .canvas {
+  background-color: #4b545e;
+  background-image:
+    linear-gradient(to right, #56606b 1px, transparent 1px),
+    linear-gradient(to bottom, #56606b 1px, transparent 1px);
+}
+/* A light halo keeps black and dark-blue wires visible on the grey */
+[data-theme='dark'] .wire-outline { stroke: rgba(255,255,255,.4); }
+[data-theme='dark'] .wire.selected .wire-outline { stroke: #64b5f6; }
+[data-theme='dark'] .part.selected { outline-color: #64b5f6; }
+[data-theme='dark'] .wire-draft { stroke: #64b5f6; }
+[data-theme='dark'] .pin-hover { fill: rgba(100,181,246,.3); stroke: #90caf9; }
+[data-theme='dark'] .wire-handle { stroke: #64b5f6; }
+
+[data-theme='dark'] .inspector { box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+[data-theme='dark'] .inspector .row label { color: #c3ccd4; }
+[data-theme='dark'] .inspector .actions button.active { background: #1f4f51; border-color: var(--accent); color: #b2ebf2; }
+[data-theme='dark'] .swatch { border-color: var(--panel); box-shadow: 0 0 0 1px #6b7682; }
+[data-theme='dark'] .swatch.active { box-shadow: 0 0 0 2px #64b5f6; }
+[data-theme='dark'] .meter { background: rgba(24,30,36,.92); box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+
+[data-theme='dark'] .statusbar { background: rgba(43,49,56,.94); }
+[data-theme='dark'] #status-state.running { color: #4dd0c4; }
+[data-theme='dark'] #status-speed.slow { color: #ffb74d; }
+[data-theme='dark'] .splitter:hover { background: #5d6874; }
+[data-theme='dark'] .console .tabs { background: var(--bg); }
+[data-theme='dark'] .console .tab { background: transparent; border: none; }
+[data-theme='dark'] .console .tab.active { background: var(--panel); }
+
+[data-theme='dark'] dialog { background: var(--panel); color: var(--text); }
+[data-theme='dark'] .dialog-close { background: none; border: none; }
+[data-theme='dark'] .project-row, [data-theme='dark'] .lib-row { border-bottom-color: var(--border); }
+[data-theme='dark'] .project-row .open { background: none; border: none; }
+[data-theme='dark'] .update-banner { background: var(--panel); }
+[data-theme='dark'] .serial-out, [data-theme='dark'] .output { background: #272d34; }

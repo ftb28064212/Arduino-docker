@@ -64,9 +64,25 @@ const inspector = new Inspector($('#inspector'), editor, {
   notify: (text) => flash(text),
 });
 
+// ------------------------------------------------------------------ theme
+
+const THEME_KEY = 'arduino-sim-lab:theme';
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+function setTheme(dark: boolean, remember = true) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  // Until the user picks one, keep following the system setting
+  if (remember) localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
+  const btn = $('#btn-theme');
+  btn.textContent = dark ? '☀' : '☾';
+  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  code.setDark(dark);
+}
+$('#btn-theme').onclick = () => setTheme(!isDark());
+
 const code = new CodeEditor($('#code-editor'), EMPTY_SKETCH, () => {
   scheduleAutosave();
-});
+}, isDark());
+setTheme(isDark(), false); // the page script in index.html already picked the theme
 
 const serial = new SerialMonitor($('#serial'), (text) => {
   if (!sim) return false;

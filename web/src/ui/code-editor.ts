@@ -3,6 +3,7 @@ import { EditorState, Compartment } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 import { cpp } from '@codemirror/lang-cpp';
+import { oneDark } from '@codemirror/theme-one-dark';
 import { setDiagnostics, lintGutter, type Diagnostic } from '@codemirror/lint';
 
 export interface CompileDiagnostic {
@@ -12,11 +13,25 @@ export interface CompileDiagnostic {
   message: string;
 }
 
+/** One Dark's colours, on the app's dark panel colour rather than its near-black. */
+// Earlier extensions take precedence, so the override comes before One Dark
+const darkTheme = [
+  EditorView.theme(
+    {
+      '&': { backgroundColor: 'var(--panel)' },
+      '.cm-gutters': { backgroundColor: 'var(--panel)', borderRight: '1px solid var(--border)' },
+    },
+    { dark: true },
+  ),
+  oneDark,
+];
+
 export class CodeEditor {
   readonly view: EditorView;
   private readOnly = new Compartment();
+  private theme = new Compartment();
 
-  constructor(parent: HTMLElement, doc: string, onChange: (code: string) => void) {
+  constructor(parent: HTMLElement, doc: string, onChange: (code: string) => void, dark = false) {
     this.view = new EditorView({
       parent,
       state: EditorState.create({
@@ -28,12 +43,17 @@ export class CodeEditor {
           lintGutter(),
           EditorState.tabSize.of(2),
           this.readOnly.of(EditorState.readOnly.of(false)),
+          this.theme.of(dark ? darkTheme : []),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) onChange(u.state.doc.toString());
           }),
         ],
       }),
     });
+  }
+
+  setDark(dark: boolean) {
+    this.view.dispatch({ effects: this.theme.reconfigure(dark ? darkTheme : []) });
   }
 
   get code() {

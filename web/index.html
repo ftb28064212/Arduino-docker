@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Arduino Sim Lab</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23008184'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'>∞</text></svg>" />
+    <script>
+      // Pick the theme before anything draws, so a dark page never flashes white
+      try {
+        const saved = localStorage.getItem('arduino-sim-lab:theme');
+        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch {}
+    </script>
   </head>
   <body>
     <header class="toolbar">
@@ -38,6 +46,7 @@
         <button id="btn-sim" class="primary big">▶ Start Simulation</button>
         <button id="btn-restart" title="Restart the Arduino" disabled>⟲</button>
       </div>
+      <button id="btn-theme" title="Switch to dark mode">☾</button>
       <button id="btn-code" class="toggle active" title="Show/hide the code panel">&lt;/&gt; Code</button>
       <input type="file" id="file-input" accept=".json,application/json" hidden />
     </header>
@@ -56,7 +65,7 @@
           <span id="status-state">Stopped</span>
           <span id="status-time"></span>
           <span id="status-speed"></span>
-          <span class="help">Drag parts from the left · Click a pin to start a wire, click another pin to finish (click empty space for bends, Shift = straight, Esc = cancel) · R rotate · Del delete · Wheel zoom · Drag background to pan</span>
+          <span class="help">Drag parts from the left · Click a pin to start a wire, click another pin to finish (click empty space for bends, Shift = lock angle, Esc = cancel) · R rotate · Del delete · Wheel zoom · Drag background to pan</span>
         </div>
       </section>
       <div class="splitter" id="splitter"></div>
