@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 declare const __BUILD_ID__: string;
 
 const CHECK_EVERY_MS = 5 * 60 * 1000;
@@ -32,9 +33,9 @@ export function watchForUpdates(beforeReload: () => void) {
     const bar = document.createElement('div');
     bar.className = 'update-banner';
     bar.setAttribute('role', 'status');
-    bar.innerHTML = `<span>A new version of Arduino Sim Lab is available.</span>
-      <button class="primary" data-act="reload">Reload</button>
-      <button data-act="later">Later</button>`;
+    bar.innerHTML = `<span>${t('A new version of Arduino Sim Lab is available.')}</span>
+      <button class="primary" data-act="reload">${t('Reload')}</button>
+      <button data-act="later">${t('Later')}</button>`;
     bar.querySelector<HTMLButtonElement>('[data-act=reload]')!.onclick = () => {
       beforeReload();
       location.reload();

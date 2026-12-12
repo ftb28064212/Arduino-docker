@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Test instruments: a handheld digital voltmeter and a two-channel
  * oscilloscope. Their screens are drawn from the simulation every frame.
@@ -180,7 +181,7 @@ export class OscilloscopeElement extends SvgPart {
       if (v.waiting) {
         ctx.fillStyle = COLORS.text;
         ctx.textAlign = 'center';
-        ctx.fillText('Waiting for trigger…', w / 2, h / 2 - 12);
+        ctx.fillText(t('Waiting for trigger…'), w / 2, h / 2 - 12);
         ctx.textAlign = 'left';
       }
       // Measurements

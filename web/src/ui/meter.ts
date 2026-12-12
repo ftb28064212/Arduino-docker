@@ -2,6 +2,7 @@
  * Contents of the floating meter windows: a live view of a part's voltages
  * (and currents) while simulating, and its resistance where it has one.
  */
+import { t } from '../i18n';
 import { partDef } from '../circuit/parts';
 import { amps, ohms, volts, watts } from '../sim/format';
 import type { Simulation } from '../sim/simulation';
@@ -34,30 +35,30 @@ export function meterContent(part: PartData, el: any, sim: Simulation | null): M
   const lines: [string, string][] = [];
   const resistances = spec.resistance?.(part.props, el) ?? [];
   for (const [label, r] of resistances) lines.push([label, ohms(r)]);
-  if (!sim) return { lines, note: 'Start the simulation for live readings' };
+  if (!sim) return { lines, note: t('Start the simulation for live readings') };
 
   const pins = pinNames(el);
   const pair = defaultPair(pins);
   const across = spec.across ?? (spec.pins === undefined && pair ? [['Voltage', pair[0], pair[1]] as [string, string, string]] : []);
   across.forEach(([label, a, b], i) => {
     if (!sim.isConnected(part.id, a) && !sim.isConnected(part.id, b)) {
-      lines.push([label, 'not connected']);
+      lines.push([label, t('not connected')]);
       return;
     }
     const v = (sim.voltageOf(part.id, a) ?? 0) - (sim.voltageOf(part.id, b) ?? 0);
     lines.push([label, volts(v)]);
     if (i === 0 && spec.ohmic && resistances.length) {
       const current = v / resistances[0][1];
-      lines.push(['Current', amps(current)], ['Power', watts(v * current)]);
+      lines.push(['Current', amps(current)], ['Power|meter', watts(v * current)]);
     }
   });
 
   const listed = spec.pins ?? (across.length ? [] : pins.filter((p) => sim.isConnected(part.id, p)));
   for (const pin of listed.slice(0, MAX_PINS)) {
     const v = sim.voltageOf(part.id, pin);
-    lines.push([pin, v === null || !sim.isConnected(part.id, pin) ? 'not connected' : volts(v)]);
+    lines.push([pin, v === null || !sim.isConnected(part.id, pin) ? t('not connected') : volts(v)]);
   }
-  if (listed.length > MAX_PINS) lines.push(['', `+ ${listed.length - MAX_PINS} more pins`]);
+  if (listed.length > MAX_PINS) lines.push(['', t('+ {n} more pins', { n: listed.length - MAX_PINS })]);
   lines.push(...sim.readingsOf(part.id));
-  return lines.length ? { lines } : { lines, note: 'Nothing connected' };
+  return lines.length ? { lines } : { lines, note: t('Nothing connected') };
 }

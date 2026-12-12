@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /** Serial monitor: shows what the sketch prints and sends text to it. */
 export class SerialMonitor {
   private out: HTMLPreElement;
@@ -14,15 +16,15 @@ export class SerialMonitor {
     root.innerHTML = `
       <pre class="serial-out"></pre>
       <div class="serial-bar">
-        <input type="text" placeholder="Message (Enter to send to the Arduino)" />
-        <select title="Line ending">
-          <option value="">No line ending</option>
-          <option value="\n" selected>Newline</option>
-          <option value="\r">Carriage return</option>
-          <option value="\r\n">Both NL &amp; CR</option>
+        <input type="text" placeholder="${t('Message (Enter to send to the Arduino)')}" />
+        <select title="${t('Line ending')}">
+          <option value="">${t('No line ending')}</option>
+          <option value="\n" selected>${t('Newline')}</option>
+          <option value="\r">${t('Carriage return')}</option>
+          <option value="\r\n">${t('Both NL & CR')}</option>
         </select>
-        <label class="check"><input type="checkbox" checked /> Autoscroll</label>
-        <button class="clear">Clear</button>
+        <label class="check"><input type="checkbox" checked /> ${t('Autoscroll')}</label>
+        <button class="clear">${t('Clear')}</button>
       </div>`;
     this.out = root.querySelector('pre')!;
     this.input = root.querySelector('input[type=text]')!;

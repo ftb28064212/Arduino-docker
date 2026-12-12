@@ -1,4 +1,5 @@
 import '@wokwi/elements';
+import { t as tr } from '../i18n';
 import './breadboard';
 import { breadboardGroups } from './breadboard';
 import type { ModelFactory } from '../sim/model';
@@ -776,7 +777,7 @@ const DEVICE_PARTS: PartDef[] = [
         key: 'tag',
         label: 'Tag on reader',
         type: 'select',
-        options: [['none', 'None'], ...Object.entries(RFID_TAGS).map(([k, t]) => [k, `${t.label} (UID ${t.uid.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ')})`] as [string, string])],
+        options: [['none', 'None'], ...Object.entries(RFID_TAGS).map(([k, t]) => [k, `${tr(t.label)} (UID ${t.uid.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ')})`] as [string, string])],
         live: true,
       },
     ],

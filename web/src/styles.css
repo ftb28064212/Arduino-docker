@@ -43,9 +43,11 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 .toolbar button { background: #2c3b47; color: #e8eef2; border-color: #3b4c59; }
 .toolbar button:hover:not(:disabled) { background: #364856; border-color: #4b5f6e; }
 .toolbar .group { display: flex; gap: 4px; align-items: center; }
+/* Labels are longer in some languages: keep each button on one line and let the name field give way */
+.toolbar button { white-space: nowrap; }
 .brand { font-weight: 700; letter-spacing: 0.2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .logo { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--accent); font-size: 18px; }
-.project-name { background: transparent; color: #fff; border: 1px solid transparent; width: 180px; }
+.project-name { background: transparent; color: #fff; border: 1px solid transparent; width: 180px; flex: 0 1 180px; min-width: 70px; }
 .project-name:hover, .project-name:focus { border-color: #4b5f6e; background: #26343f; outline: none; }
 .toolbar button.big { padding: 6px 16px; font-weight: 600; }
 .toolbar button.primary { background: #00979c; border-color: #00979c; color: #fff; }
@@ -282,6 +284,16 @@ dialog::backdrop { background: rgba(15,22,28,.45); }
   max-width: min(560px, 90vw); text-align: center;
 }
 
+/* Narrow windows (and longer translations): drop the brand name, then show icons only */
+@media (max-width: 1440px) {
+  .brand-name { display: none; }
+}
+@media (max-width: 1360px) {
+  #btn-restart .label, #btn-settings .label { display: none; }
+}
+@media (max-width: 1220px) {
+  #btn-sim .label { display: none; }
+}
 @media (max-width: 1100px) {
   .palette { width: 190px; }
   .code-panel { width: 380px; }

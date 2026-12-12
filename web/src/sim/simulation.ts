@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 import { avrInstruction, type AVRTWI, type CPU, type TWIEventHandler } from 'avr8js';
 import { AVRRunner, CLOCK_HZ } from './avr';
 import { Solver } from './solver';
@@ -49,9 +50,9 @@ export class Simulation {
     const boards = opts.parts.filter((p) => partDef(p.type).board);
     const sources = opts.parts.filter((p) => partDef(p.type).source);
     if (boards.length === 0 && sources.length === 0) {
-      throw new Error('Add an Arduino board or a power source (battery, power supply) to the circuit first.');
+      throw new Error(tr('Add an Arduino board or a power source (battery, power supply) to the circuit first.'));
     }
-    if (boards.length > 1) opts.log('Note: only the first Arduino board is simulated.');
+    if (boards.length > 1) opts.log(tr('Note: only the first Arduino board is simulated.'));
     // Without a board the CPU never executes; it only keeps time and runs scheduled events.
     this.avr = new AVRRunner(boards.length ? opts.hex : '');
 
@@ -331,7 +332,7 @@ export class Simulation {
         }
       }
     } catch (e) {
-      this.opts.log(`Simulation error: ${(e as Error).message}`);
+      this.opts.log(tr('Simulation error: {error}', { error: (e as Error).message }));
       this.stop();
       return;
     }

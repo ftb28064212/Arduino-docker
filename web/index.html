@@ -16,26 +16,26 @@
   </head>
   <body>
     <header class="toolbar">
-      <div class="brand"><span class="logo">∞</span> Arduino Sim Lab</div>
+      <div class="brand"><span class="logo">∞</span> <span class="brand-name">Arduino Sim Lab</span></div>
       <input id="project-name" class="project-name" spellcheck="false" title="Project name" />
       <div class="group">
-        <button id="btn-new" title="New project">New</button>
+        <button id="btn-new" title="New project" data-i18n>New</button>
         <div class="menu">
-          <button id="btn-examples">Examples ▾</button>
+          <button id="btn-examples"><span data-i18n>Examples</span> ▾</button>
           <div class="menu-list" id="examples-menu"></div>
         </div>
-        <button id="btn-open" title="Open a saved project">Open</button>
-        <button id="btn-save" title="Save to the server (Ctrl+S)">Save</button>
+        <button id="btn-open" title="Open a saved project" data-i18n>Open</button>
+        <button id="btn-save" title="Save to the server (Ctrl+S)" data-i18n>Save</button>
         <div class="menu">
-          <button id="btn-file">File ▾</button>
+          <button id="btn-file"><span data-i18n>File</span> ▾</button>
           <div class="menu-list">
-            <button id="btn-export">Download project (.json)</button>
-            <button id="btn-import">Import project (.json)…</button>
-            <button id="btn-export-ino">Download sketch (.ino)</button>
-            <button id="btn-export-hex">Download compiled firmware (.hex)</button>
+            <button id="btn-export" data-i18n>Download project (.json)</button>
+            <button id="btn-import" data-i18n>Import project (.json)…</button>
+            <button id="btn-export-ino" data-i18n>Download sketch (.ino)</button>
+            <button id="btn-export-hex" data-i18n>Download compiled firmware (.hex)</button>
           </div>
         </div>
-        <button id="btn-libraries" title="Arduino libraries">Libraries</button>
+        <button id="btn-libraries" title="Arduino libraries" data-i18n>Libraries</button>
       </div>
       <div class="spacer"></div>
       <div class="group">
@@ -44,18 +44,22 @@
       </div>
       <div class="group sim-controls">
         <button id="btn-sim" class="primary big">▶ Start Simulation</button>
-        <button id="btn-restart" class="big reset" title="Restart the Arduino from the beginning of the sketch" disabled>⟲ Reset Simulation</button>
+        <button id="btn-restart" class="big reset" title="Restart the Arduino from the beginning of the sketch" disabled>⟲ <span class="label" data-i18n>Reset Simulation</span></button>
       </div>
       <div class="menu settings-menu">
-        <button id="btn-settings" title="Settings">⚙ Settings ▾</button>
+        <button id="btn-settings" title="Settings">⚙ <span class="label" data-i18n>Settings</span> ▾</button>
         <div class="menu-list">
           <label class="setting">
-            <span>Dark mode<small>Easier on the eyes; parts stay on a mid-grey canvas</small></span>
+            <span><span data-i18n>Dark mode</span><small data-i18n>Easier on the eyes; parts stay on a mid-grey canvas</small></span>
             <input type="checkbox" role="switch" id="set-dark" />
           </label>
           <label class="setting">
-            <span>Show code panel<small>The sketch editor and Serial Monitor on the right</small></span>
+            <span><span data-i18n>Show code panel</span><small data-i18n>The sketch editor and Serial Monitor on the right</small></span>
             <input type="checkbox" role="switch" id="set-code" checked />
+          </label>
+          <label class="setting">
+            <span><span data-i18n>Language</span><small data-i18n>The page reloads in the new language; your circuit is kept</small></span>
+            <select id="set-lang"></select>
           </label>
         </div>
       </div>
@@ -73,10 +77,10 @@
           <button id="zoom-fit" title="Zoom to fit">⤢</button>
         </div>
         <div class="statusbar">
-          <span id="status-state">Stopped</span>
+          <span id="status-state" data-i18n>Stopped</span>
           <span id="status-time"></span>
           <span id="status-speed"></span>
-          <span class="help">Drag parts from the left · Click a pin to start a wire, click another pin to finish (click empty space for bends, Shift = lock angle, Esc = cancel) · R rotate · Del delete · Wheel zoom · Drag background to pan</span>
+          <span class="help" data-i18n>Drag parts from the left · Click a pin to start a wire, click another pin to finish (click empty space for bends, Shift = lock angle, Esc = cancel) · R rotate · Del delete · Wheel zoom · Drag background to pan</span>
         </div>
       </section>
       <div class="splitter" id="splitter"></div>
@@ -85,13 +89,13 @@
           <span class="filename">sketch.ino</span>
           <span id="board-label" class="muted"></span>
           <div class="spacer"></div>
-          <button id="btn-verify" title="Compile the sketch">✓ Verify</button>
+          <button id="btn-verify" title="Compile the sketch">✓ <span data-i18n>Verify</span></button>
         </div>
         <div id="code-editor" class="code-editor"></div>
         <div class="console">
           <div class="tabs">
-            <button class="tab active" data-tab="serial">Serial Monitor</button>
-            <button class="tab" data-tab="output">Output</button>
+            <button class="tab active" data-tab="serial" data-i18n>Serial Monitor</button>
+            <button class="tab" data-tab="output" data-i18n>Output</button>
           </div>
           <div class="tab-body" data-tab="serial" id="serial"></div>
           <div class="tab-body" data-tab="output" hidden><pre id="output" class="output"></pre></div>

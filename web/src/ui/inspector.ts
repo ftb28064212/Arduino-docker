@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { partDef, type PropDef } from '../circuit/parts';
 import { WIRE_COLORS, type CircuitEditor, type Selection } from '../circuit/editor';
 
@@ -36,10 +37,10 @@ export class Inspector {
       const wire = this.editor.wires.find((w) => w.id === sel.id);
       if (!wire) return;
       root.innerHTML = `
-        <header><strong>Wire</strong><span class="muted">${esc(wire.from.part)}:${esc(wire.from.pin)} → ${esc(wire.to.part)}:${esc(wire.to.pin)}</span></header>
-        <div class="row"><label>Color</label><div class="swatches"></div></div>
-        <p class="hint">Double-click a wire to add a bend point. Drag points to move them; double-click a point to remove it.</p>
-        <div class="actions"><button data-act="delete" class="danger" ${running ? 'disabled' : ''}>Delete</button></div>`;
+        <header><strong>${t('Wire')}</strong><span class="muted">${esc(wire.from.part)}:${esc(wire.from.pin)} → ${esc(wire.to.part)}:${esc(wire.to.pin)}</span></header>
+        <div class="row"><label>${t('Color')}</label><div class="swatches"></div></div>
+        <p class="hint">${t('Double-click a wire to add a bend point. Drag points to move them; double-click a point to remove it.')}</p>
+        <div class="actions"><button data-act="delete" class="danger" ${running ? 'disabled' : ''}>${t('Delete')}</button></div>`;
       const sw = root.querySelector('.swatches')!;
       for (const c of WIRE_COLORS) {
         const b = document.createElement('button');
@@ -61,15 +62,15 @@ export class Inspector {
     if (!part) return;
     const def = partDef(part.type);
     root.innerHTML = `
-      <header><strong>${esc(def.label)}</strong><span class="muted">${esc(part.id)}</span></header>
-      <p class="hint">${esc(def.description)}</p>
+      <header><strong>${esc(t(def.label))}</strong><span class="muted">${esc(part.id)}</span></header>
+      <p class="hint">${esc(t(def.description))}</p>
       <div class="props"></div>
       <div class="actions">
-        <button data-act="rotate" ${running ? 'disabled' : ''} title="Rotate (R)">⟳ Rotate</button>
-        ${this.editor.hasMeter(part.id) ? `<button data-act="meter" class="${part.meter ? 'active' : ''}" aria-pressed="${!!part.meter}" title="Show a small window next to the part with its live voltage, current or resistance (M)">📟 Meter</button>` : ''}
-        <button data-act="duplicate" ${running || def.board ? 'disabled' : ''} title="${def.board ? 'Only one Arduino per circuit' : 'Duplicate (Ctrl+D)'}">⧉ Duplicate</button>
-        ${part.type.startsWith('breadboard') ? `<button data-act="unsnap" ${running || !this.editor.isSnapped(part.id) ? 'disabled' : ''} title="${this.editor.isSnapped(part.id) ? 'Separate this breadboard from the breadboards it is snapped to, keeping its parts and wires' : 'Not snapped to another breadboard'}">⇹ Un-snap</button>` : ''}
-        <button data-act="delete" class="danger" ${running ? 'disabled' : ''} title="Delete (Del)">Delete</button>
+        <button data-act="rotate" ${running ? 'disabled' : ''} title="${t('Rotate (R)')}">⟳ ${t('Rotate')}</button>
+        ${this.editor.hasMeter(part.id) ? `<button data-act="meter" class="${part.meter ? 'active' : ''}" aria-pressed="${!!part.meter}" title="${t('Show a small window next to the part with its live voltage, current or resistance (M)')}">📟 ${t('Meter')}</button>` : ''}
+        <button data-act="duplicate" ${running || def.board ? 'disabled' : ''} title="${def.board ? t('Only one Arduino per circuit') : t('Duplicate (Ctrl+D)')}">⧉ ${t('Duplicate')}</button>
+        ${part.type.startsWith('breadboard') ? `<button data-act="unsnap" ${running || !this.editor.isSnapped(part.id) ? 'disabled' : ''} title="${this.editor.isSnapped(part.id) ? t('Separate this breadboard from the breadboards it is snapped to, keeping its parts and wires') : t('Not snapped to another breadboard')}">⇹ ${t('Un-snap')}</button>` : ''}
+        <button data-act="delete" class="danger" ${running ? 'disabled' : ''} title="${t('Delete (Del)')}">${t('Delete')}</button>
       </div>`;
     const props = root.querySelector('.props')!;
     for (const prop of def.props ?? []) {
@@ -78,7 +79,7 @@ export class Inspector {
       const disabled = running && !prop.live;
       const value = part.props[prop.key] ?? def.defaults[prop.key];
       const label = document.createElement('label');
-      label.textContent = prop.label;
+      label.textContent = t(prop.label);
       row.appendChild(label);
       const commit = (v: any, record = true) => {
         this.editor.updateProps(part.id, { [prop.key]: v }, record && !running);
@@ -88,7 +89,7 @@ export class Inspector {
         const s = document.createElement('select');
         for (const o of prop.options ?? []) {
           const [v, l] = Array.isArray(o) ? o : [o, o];
-          const opt = new Option(l, v, false, String(value) === v);
+          const opt = new Option(t(l), v, false, String(value) === v);
           s.add(opt);
         }
         s.disabled = disabled;
@@ -155,10 +156,10 @@ export class Inspector {
       } else if (prop.type === 'action') {
         label.textContent = '';
         const b = document.createElement('button');
-        b.textContent = prop.label;
+        b.textContent = t(prop.label);
         b.className = 'primary';
         b.disabled = !running;
-        b.title = running ? '' : 'Start the simulation first';
+        b.title = running ? '' : t('Start the simulation first');
         b.onclick = () => this.hooks.action(part.id, prop.key);
         row.appendChild(b);
       }
@@ -180,8 +181,13 @@ export class Inspector {
         if (left === null) return;
         this.hooks.notify(
           left.length
-            ? `Breadboard separated. ${left.join(', ')} ${left.length === 1 ? 'was' : 'were'} plugged into both breadboards and stayed with the other one.`
-            : 'Breadboard separated; its parts and wires came along.',
+            ? t(
+                left.length === 1
+                  ? 'Breadboard separated. {parts} was plugged into both breadboards and stayed with the other one.'
+                  : 'Breadboard separated. {parts} were plugged into both breadboards and stayed with the other one.',
+                { parts: left.join(', ') },
+              )
+            : t('Breadboard separated; its parts and wires came along.'),
         );
         this.render(sel);
       };

@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 import type { ModelFactory, SimModel } from './model';
 import { GROUND, type Solver } from './solver';
 import { amps as fmtAmps, volts, watts } from './format';
@@ -42,8 +43,8 @@ export const capacitorModel =
         return change;
       },
       frame() {
-        if (polarized && vNow < -0.5) model.warning = `Electrolytic capacitor is reverse-biased (${vNow.toFixed(1)} V). Connect + to the higher voltage.`;
-        else if (rated && Math.abs(vNow) > rated) model.warning = `${Math.abs(vNow).toFixed(1)} V exceeds the capacitor's ${rated} V rating.`;
+        if (polarized && vNow < -0.5) model.warning = tr('Electrolytic capacitor is reverse-biased ({v} V). Connect + to the higher voltage.', { v: vNow.toFixed(1) });
+        else if (rated && Math.abs(vNow) > rated) model.warning = tr("{v} V exceeds the capacitor's {rated} V rating.", { v: Math.abs(vNow).toFixed(1), rated });
         else model.warning = undefined;
       },
     };
@@ -113,7 +114,7 @@ function diodeModelFor(d: PwlDiode, maxCurrent: number, name: string): SimModel 
     },
     readings: () => [['Current', fmtAmps(now)]],
     frame() {
-      model.warning = peak > maxCurrent ? `${amps(peak)} through the ${name} (max ${amps(maxCurrent)}).` : undefined;
+      model.warning = peak > maxCurrent ? tr('{i} through the {name} (max {max}).', { i: amps(peak), name, max: amps(maxCurrent) }) : undefined;
       peak = 0;
     },
   };
@@ -127,7 +128,7 @@ export const diodeModel: ModelFactory = (_el, part, ctx) => {
 
 export const zenerModel: ModelFactory = (_el, part, ctx) => {
   const vz = Number(part.props.voltage) || 5.1;
-  return diodeModelFor(new PwlDiode(ctx.node('A'), ctx.node('C'), 0.7, 0.5, vz, 2), 0.2, `${vz} V Zener`);
+  return diodeModelFor(new PwlDiode(ctx.node('A'), ctx.node('C'), 0.7, 0.5, vz, 2), 0.2, tr('{v} V Zener', { v: vz }));
 };
 
 // ------------------------------------------------------------------ transistors
@@ -205,8 +206,8 @@ export const bjtModel =
         peakIc = Math.max(peakIc, ic);
       },
       frame() {
-        if (peakIb > 0.05) model.warning = `Base current is ${amps(peakIb)}. Add a base resistor (e.g. 1 kΩ).`;
-        else if (peakIc > spec.maxIc) model.warning = `Collector current ${amps(peakIc)} exceeds the ${part.props.model} rating (${amps(spec.maxIc)}).`;
+        if (peakIb > 0.05) model.warning = tr('Base current is {i}. Add a base resistor (e.g. 1 kΩ).', { i: amps(peakIb) });
+        else if (peakIc > spec.maxIc) model.warning = tr('Collector current {i} exceeds the {model} rating ({max}).', { i: amps(peakIc), model: part.props.model, max: amps(spec.maxIc) });
         else model.warning = undefined;
         peakIb = ib;
         peakIc = ic;
@@ -261,7 +262,7 @@ export const mosfetModel =
         peak = Math.max(peak, id);
       },
       frame() {
-        model.warning = peak > spec.maxId ? `Drain current ${amps(peak)} exceeds the ${part.props.model} rating (${amps(spec.maxId)}).` : undefined;
+        model.warning = peak > spec.maxId ? tr('Drain current {i} exceeds the {model} rating ({max}).', { i: amps(peak), model: part.props.model, max: amps(spec.maxId) }) : undefined;
         peak = id;
       },
     };
@@ -294,7 +295,7 @@ export const batteryModel: ModelFactory = (_el, part, ctx) => {
     },
     readings: () => [['Current', fmtAmps(current)]],
     frame() {
-      model.warning = current > (volts * g) / 2 ? `The battery is short-circuited (${amps(current)}).` : undefined;
+      model.warning = current > (volts * g) / 2 ? tr('The battery is short-circuited ({i}).', { i: amps(current) }) : undefined;
     },
   };
   return model;
@@ -340,7 +341,7 @@ export const powerSupplyModel: ModelFactory = (el, part, ctx) => {
     },
     readings: () => [
       ['Current', fmtAmps(Math.max(0, current))],
-      ['Mode', limited ? 'current limit (CC)' : 'constant voltage'],
+      ['Mode', limited ? tr('current limit (CC)') : tr('constant voltage')],
     ],
     frame() {
       el.reading = { v: Math.max(0, volts), i: Math.max(0, current), limited };
@@ -467,13 +468,13 @@ export const converterModel =
         const vinNow = state.vin;
         model.warning =
           vinNow > spec.vinMax
-            ? `Input ${vinNow.toFixed(1)} V is above this module's ${spec.vinMax} V maximum.`
+            ? tr("Input {v} V is above this module's {max} V maximum.", { v: vinNow.toFixed(1), max: spec.vinMax })
             : on && limited
-              ? `Overloaded: the output is limited to ${spec.iMax} A.`
+              ? tr('Overloaded: the output is limited to {max} A.', { max: spec.iMax })
               : on && spec.kind === 'buck' && setpoint() > vinNow - spec.drop
-                ? `The input must be at least ${spec.drop} V above the output to regulate (set ${setpoint().toFixed(2)} V).`
+                ? tr('The input must be at least {drop} V above the output to regulate (set {v} V).', { drop: spec.drop, v: setpoint().toFixed(2) })
                 : on && spec.kind === 'boost' && setpoint() < vinNow
-                  ? `A boost converter can't step down: the output follows the input (set it above ${vinNow.toFixed(1)} V).`
+                  ? tr("A boost converter can't step down: the output follows the input (set it above {v} V).", { v: vinNow.toFixed(1) })
                   : undefined;
       },
       dispose() {

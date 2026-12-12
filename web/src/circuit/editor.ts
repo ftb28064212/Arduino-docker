@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { createPartElement, idPrefix, partDef, PARTS } from './parts';
 import { findPluggedPins, PLUG_DISTANCE } from './netlist';
 import { PITCH, type BreadboardElement } from './breadboard';
@@ -124,7 +125,7 @@ export class CircuitEditor {
     const boards = this.parts.filter((p) => partDef(p.type).board);
     if (boards.length > 1) {
       this.events.notice(
-        `This circuit has ${boards.length} Arduino boards, but only one is allowed: ${boards[0].id} is the one simulated. Delete the others.`,
+        t('This circuit has {n} Arduino boards, but only one is allowed: {id} is the one simulated. Delete the others.', { n: boards.length, id: boards[0].id }),
       );
     }
   }
@@ -216,7 +217,7 @@ export class CircuitEditor {
     const board = def.board && this.boardPart();
     if (board) {
       this.events.notice(
-        `Only one Arduino per circuit: this one already has ${partDef(board.type).label} (${board.id}). Delete it first to use a different board.`,
+        t('Only one Arduino per circuit: this one already has {board} ({id}). Delete it first to use a different board.', { board: t(partDef(board.type).label), id: board.id }),
       );
       return;
     }
@@ -348,7 +349,7 @@ export class CircuitEditor {
       const box = document.createElement('div');
       box.className = 'meter';
       box.dataset.id = part.id;
-      box.innerHTML = `<header title="Drag to move"><span class="meter-title"></span><button class="meter-close" title="Hide meter (M)" aria-label="Hide meter">×</button></header><div class="meter-body"></div>`;
+      box.innerHTML = `<header title="${t('Drag to move')}"><span class="meter-title"></span><button class="meter-close" title="${t('Hide meter (M)')}" aria-label="${t('Hide meter')}">×</button></header><div class="meter-body"></div>`;
       this.makeMeterDraggable(box.querySelector('header')!, part.id);
       box.querySelector('.meter-title')!.textContent = part.id;
       box.querySelector<HTMLButtonElement>('.meter-close')!.onclick = (e) => {
@@ -429,7 +430,7 @@ export class CircuitEditor {
       const { lines, note } = this.meterSource(id);
       const body = box.querySelector('.meter-body')!;
       const html =
-        lines.map(([k, v]) => `<div class="meter-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('') +
+        lines.map(([k, v]) => `<div class="meter-row"><span>${esc(t(k))}</span><b>${esc(v)}</b></div>`).join('') +
         (note ? `<div class="meter-note">${esc(note)}</div>` : '');
       if (body.innerHTML !== html) body.innerHTML = html;
     }
@@ -1056,7 +1057,7 @@ export class CircuitEditor {
 
   private partLabel(id: string) {
     const part = this.getPart(id);
-    return part ? `${part.id} (${partDef(part.type).label})` : id;
+    return part ? `${part.id} (${t(partDef(part.type).label)})` : id;
   }
 
   /** While simulating: returns a pin's voltage (null if not connected). */
@@ -1065,10 +1066,10 @@ export class CircuitEditor {
   private pinTooltip(partId: string, pin: string) {
     const part = this.getPart(partId)!;
     const label = partDef(part.type).pinLabels?.[pin];
-    const text = `${this.partLabel(partId)} · ${pin}${label ? ` — ${label}` : ''}`;
+    const text = `${this.partLabel(partId)} · ${pin}${label ? ` — ${t(label)}` : ''}`;
     if (!this.running || !this.voltageProbe) return text;
     const v = this.voltageProbe(partId, pin);
-    return `${text}:  ${v === null ? 'not connected' : `${(Math.abs(v) < 0.005 ? 0 : v).toFixed(2)} V`}`;
+    return `${text}:  ${v === null ? t('not connected') : `${(Math.abs(v) < 0.005 ? 0 : v).toFixed(2)} V`}`;
   }
 
   /** Refresh the hover tooltip (voltages change while simulating). */

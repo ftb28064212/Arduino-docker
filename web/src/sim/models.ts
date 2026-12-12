@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 import { Averager, type ModelFactory, type SimContext, type SimModel } from './model';
 import { amps as fmtAmps } from './format';
 import type { Solver } from './solver';
@@ -97,7 +98,7 @@ class LedGroup implements SimModel {
     this.apply(this.avg.map((a) => a.read(t)));
     this.warning =
       this.maxCurrent > LED_MAX
-        ? `Current through LED is ${(this.maxCurrent * 1000).toFixed(0)} mA (max ~20 mA). Add a resistor!`
+        ? tr('Current through LED is {i} mA (max ~20 mA). Add a resistor!', { i: (this.maxCurrent * 1000).toFixed(0) })
         : undefined;
     // Keep reporting the present state if nothing changed until the next frame
     this.maxCurrent = this.lastMax;

@@ -1,6 +1,7 @@
 /**
  * Models for motors, ICs, LED strips, IR and RFID parts.
  */
+import { t as tr } from '../i18n';
 import type { ModelFactory, SimContext, SimModel } from './model';
 import type { Solver } from './solver';
 
@@ -147,7 +148,7 @@ export const dcMotorModel: ModelFactory = (el, _part, ctx) => {
       angle = (angle + (rpm / 9000) * 1080 * dt) % 360;
       el.speed = { angle, rpm };
       model.warning =
-        peak > 1.5 ? `Motor current ${amps(peak)}: too much for this small motor (keep below ~1 A).` : undefined;
+        peak > 1.5 ? tr('Motor current {i}: too much for this small motor (keep below ~1 A).', { i: amps(peak) }) : undefined;
       peak = Math.abs(current);
     },
     dispose() {
@@ -255,9 +256,9 @@ export const a4988Model: ModelFactory = (el, _part, ctx) => {
       const vm = motor.supply;
       model.warning =
         active && vm > 1 && vm < 8
-          ? `VMOT is ${vm.toFixed(1)} V; the A4988 needs 8–35 V for the motor.`
+          ? tr('VMOT is {v} V; the A4988 needs 8–35 V for the motor.', { v: vm.toFixed(1) })
           : active && vm > 35
-            ? `VMOT is ${vm.toFixed(1)} V; the A4988 allows at most 35 V.`
+            ? tr('VMOT is {v} V; the A4988 allows at most 35 V.', { v: vm.toFixed(1) })
             : undefined;
     },
     dispose() {
@@ -299,7 +300,7 @@ export const ta6586Model: ModelFactory = (_el, _part, ctx) => {
       return changed;
     },
     frame() {
-      model.warning = rails.supply > 14 ? `TA6586 supply is ${rails.supply.toFixed(1)} V (maximum 14 V).` : undefined;
+      model.warning = rails.supply > 14 ? tr('TA6586 supply is {v} V (maximum 14 V).', { v: rails.supply.toFixed(1) }) : undefined;
     },
   };
   return model;
@@ -347,9 +348,13 @@ export const hc595Model: ModelFactory = (_el, _part, ctx) => {
     },
     frame() {
       model.warning =
-        looseMR || looseOE
-          ? `Connect ${[looseMR && 'MR (pin 10) to 5V', looseOE && 'OE (pin 13) to GND'].filter(Boolean).join(' and ')}; on a real chip they must not be left open.`
-          : undefined;
+        looseMR && looseOE
+          ? tr('Connect MR (pin 10) to 5V and OE (pin 13) to GND; on a real chip they must not be left open.')
+          : looseMR
+            ? tr('Connect MR (pin 10) to 5V; on a real chip it must not be left open.')
+            : looseOE
+              ? tr('Connect OE (pin 13) to GND; on a real chip it must not be left open.')
+              : undefined;
     },
   };
   return model;
@@ -771,7 +776,7 @@ export const mfrc522Model: ModelFactory = (el, part, ctx) => {
       el.powered = rails.on;
       model.warning = wired
         ? undefined
-        : 'Wire the reader to the hardware SPI pins: SCK → D13, MOSI → D11, MISO → D12 (SDA can go to any pin, e.g. D10).';
+        : tr('Wire the reader to the hardware SPI pins: SCK → D13, MOSI → D11, MISO → D12 (SDA can go to any pin, e.g. D10).');
     },
     dispose() {
       el.powered = false;
@@ -916,7 +921,7 @@ export const ssd1306Model: ModelFactory = (el, part, ctx) => {
           el.show(lit, contrast / 255);
         } else el.show(null);
       }
-      model.warning = wired ? undefined : 'Wire the display to the I²C pins: SDA → A4, SCL → A5.';
+      model.warning = wired ? undefined : tr('Wire the display to the I²C pins: SDA → A4, SCL → A5.');
     },
     dispose() {
       el.show(null);

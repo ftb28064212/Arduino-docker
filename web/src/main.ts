@@ -11,13 +11,16 @@ import { Simulation } from './sim/simulation';
 import { api } from './api';
 import { EMPTY_SKETCH, EXAMPLES } from './examples';
 import type { ProjectData } from './types';
+import { lang, LANGUAGES, missing as missingText, setLanguage, t, translateDom } from './i18n';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const STORAGE_KEY = 'arduino-sim-lab:project';
 
 // ------------------------------------------------------------------ state
 
-let projectName = 'My circuit';
+translateDom();
+
+let projectName = t('My circuit');
 let sim: Simulation | null = null;
 let lastBuild: { code: string; fqbn: string; hex: string } | null = null;
 let starting = false;
@@ -100,7 +103,7 @@ function currentProject(): ProjectData {
 
 async function loadProject(p: ProjectData) {
   if (sim) stopSimulation();
-  projectName = p.name || 'Untitled';
+  projectName = p.name || t('Untitled');
   $<HTMLInputElement>('#project-name').value = projectName;
   code.code = p.code ?? EMPTY_SKETCH;
   await editor.load({ parts: p.parts ?? [], wires: p.wires ?? [] });
@@ -137,11 +140,11 @@ function boardFqbn(): string | null {
 
 function updateBoardLabel() {
   const board = editor.parts.find((p) => partDef(p.type).board);
-  $('#board-label').textContent = board ? `→ ${partDef(board.type).label}` : '(no board in circuit)';
+  $('#board-label').textContent = board ? `→ ${t(partDef(board.type).label)}` : t('(no board in circuit)');
 }
 
 $<HTMLInputElement>('#project-name').addEventListener('change', (e) => {
-  projectName = (e.target as HTMLInputElement).value.trim() || 'Untitled';
+  projectName = (e.target as HTMLInputElement).value.trim() || t('Untitled');
   scheduleAutosave();
 });
 
@@ -153,31 +156,34 @@ async function compile(): Promise<string | null> {
   if (lastBuild && lastBuild.code === source && lastBuild.fqbn === fqbn) return lastBuild.hex;
   showTab('output');
   output.replaceChildren();
-  log(`Compiling for ${fqbn}…`, 'muted');
+  log(t('Compiling for {board}…', { board: fqbn }), 'muted');
   const t0 = performance.now();
   try {
     const result = await api.compile(source, fqbn);
     code.showDiagnostics(result.diagnostics);
     if (result.output.trim()) log(result.output.trim(), result.ok ? '' : 'error');
     if (!result.ok || !result.hex) {
-      log('Compilation failed.', 'error');
+      log(t('Compilation failed.'), 'error');
       return null;
     }
-    log(`Done in ${((performance.now() - t0) / 1000).toFixed(1)} s${result.cached ? ' (cached)' : ''}.`, 'ok');
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    log(t(result.cached ? 'Done in {s} s (cached).' : 'Done in {s} s.', { s: secs }), 'ok');
     lastBuild = { code: source, fqbn, hex: result.hex };
     return result.hex;
   } catch (e) {
-    log(`Could not reach the compiler: ${(e as Error).message}`, 'error');
+    log(t('Could not reach the compiler: {error}', { error: (e as Error).message }), 'error');
     return null;
   }
 }
 
 function setSimUi(running: boolean, label?: string) {
   const btn = $<HTMLButtonElement>('#btn-sim');
-  btn.textContent = label ?? (running ? '■ Stop Simulation' : '▶ Start Simulation');
+  const [icon, text] = label ? ['…', label] : running ? ['■', t('Stop Simulation')] : ['▶', t('Start Simulation')];
+  btn.replaceChildren(`${icon} `, Object.assign(document.createElement('span'), { className: 'label', textContent: text }));
+  btn.title = text; // still readable when narrow windows show only the icon
   btn.classList.toggle('stop', running);
   $<HTMLButtonElement>('#btn-restart').disabled = !running;
-  $('#status-state').textContent = running ? 'Running' : 'Stopped';
+  $('#status-state').textContent = running ? t('Running') : t('Stopped');
   $('#status-state').className = running ? 'running' : '';
   if (!running) {
     $('#status-time').textContent = '';
@@ -190,11 +196,11 @@ async function startSimulation() {
   if (sim || starting) return;
   const hasSource = editor.parts.some((p) => partDef(p.type).source);
   if (!boardFqbn() && !hasSource) {
-    alertDialog('Nothing to power the circuit', 'Drag an Arduino Uno or Nano, a battery or a power supply onto the canvas first.');
+    alertDialog(t('Nothing to power the circuit'), t('Drag an Arduino Uno or Nano, a battery or a power supply onto the canvas first.'));
     return;
   }
   starting = true;
-  setSimUi(false, '… Compiling');
+  setSimUi(false, t('Compiling'));
   $<HTMLButtonElement>('#btn-sim').disabled = true;
   try {
     // Circuits without an Arduino (e.g. battery + LED) run without compiling
@@ -212,7 +218,7 @@ async function startSimulation() {
       onStatus: ({ speed, time }) => {
         $('#status-time').textContent = `t = ${time.toFixed(2)} s`;
         const pct = Math.round(speed * 100);
-        $('#status-speed').textContent = `speed ${pct}%`;
+        $('#status-speed').textContent = t('speed {pct}%', { pct });
         $('#status-speed').className = pct < 90 ? 'slow' : '';
         editor.refreshProbe();
       },
@@ -259,13 +265,13 @@ $('#btn-verify').onclick = async () => {
 const dialog = $<HTMLDialogElement>('#dialog');
 function openDialog(html: string): HTMLElement {
   const body = $('#dialog-body');
-  body.innerHTML = `<button class="dialog-close" title="Close">✕</button>${html}`;
+  body.innerHTML = `<button class="dialog-close" title="${t('Close')}">✕</button>${html}`;
   body.querySelector<HTMLButtonElement>('.dialog-close')!.onclick = () => dialog.close();
   dialog.showModal();
   return body;
 }
 function alertDialog(title: string, text: string) {
-  const body = openDialog(`<h2></h2><p></p><div class="actions"><button class="primary">OK</button></div>`);
+  const body = openDialog(`<h2></h2><p></p><div class="actions"><button class="primary">${t('OK')}</button></div>`);
   body.querySelector('h2')!.textContent = title;
   body.querySelector('p')!.textContent = text;
   body.querySelector<HTMLButtonElement>('.actions button')!.onclick = () => dialog.close();
@@ -277,10 +283,10 @@ dialog.addEventListener('click', (e) => {
 // ------------------------------------------------------------------ toolbar actions
 
 $('#btn-new').onclick = async () => {
-  if (!confirm('Start a new project? Unsaved changes in the current one will be lost.')) return;
+  if (!confirm(t('Start a new project? Unsaved changes in the current one will be lost.'))) return;
   await loadProject({
     version: 1,
-    name: 'Untitled',
+    name: t('Untitled'),
     code: EMPTY_SKETCH,
     parts: [{ id: 'uno1', type: 'arduino-uno', x: 0, y: 0, rotate: 0, props: {} }],
     wires: [],
@@ -353,12 +359,12 @@ const examplesMenu = $('#examples-menu');
 for (const ex of EXAMPLES) {
   const b = document.createElement('button');
   b.innerHTML = `<strong></strong><small></small>`;
-  b.querySelector('strong')!.textContent = ex.name;
-  b.querySelector('small')!.textContent = ex.description;
+  b.querySelector('strong')!.textContent = t(ex.name);
+  b.querySelector('small')!.textContent = t(ex.description);
   b.onclick = async () => {
     (document.activeElement as HTMLElement | null)?.blur();
     if (sim) stopSimulation();
-    projectName = ex.name;
+    projectName = t(ex.name);
     $<HTMLInputElement>('#project-name').value = projectName;
     code.code = ex.code;
     await editor.loadExample(ex);
@@ -374,10 +380,10 @@ for (const ex of EXAMPLES) {
 async function saveToServer() {
   try {
     await api.saveProject(currentProject());
-    log(`Saved project "${projectName}".`, 'ok');
-    flash(`Saved “${projectName}”`);
+    log(t('Saved project "{name}".', { name: projectName }), 'ok');
+    flash(t('Saved “{name}”', { name: projectName }));
   } catch (e) {
-    alertDialog('Save failed', (e as Error).message);
+    alertDialog(t('Save failed'), (e as Error).message);
   }
 }
 $('#btn-save').onclick = saveToServer;
@@ -389,16 +395,16 @@ window.addEventListener('keydown', (e) => {
 });
 
 $('#btn-open').onclick = async () => {
-  const body = openDialog(`<h2>Open project</h2><div class="project-list"><p class="muted">Loading…</p></div>`);
+  const body = openDialog(`<h2>${t('Open project')}</h2><div class="project-list"><p class="muted">${t('Loading…')}</p></div>`);
   const list = body.querySelector('.project-list')!;
   try {
     const { projects } = await api.listProjects();
     list.replaceChildren();
-    if (!projects.length) list.innerHTML = '<p class="muted">No saved projects yet. Use “Save” to store one on the server.</p>';
+    if (!projects.length) list.innerHTML = `<p class="muted">${t('No saved projects yet. Use “Save” to store one on the server.')}</p>`;
     for (const p of projects) {
       const row = document.createElement('div');
       row.className = 'project-row';
-      row.innerHTML = `<button class="open"><strong></strong><small></small></button><button class="danger del" title="Delete">🗑</button>`;
+      row.innerHTML = `<button class="open"><strong></strong><small></small></button><button class="danger del" title="${t('Delete')}">🗑</button>`;
       row.querySelector('strong')!.textContent = p.name;
       row.querySelector('small')!.textContent = new Date(p.updated).toLocaleString();
       row.querySelector<HTMLButtonElement>('.open')!.onclick = async () => {
@@ -407,14 +413,14 @@ $('#btn-open').onclick = async () => {
         scheduleAutosave();
       };
       row.querySelector<HTMLButtonElement>('.del')!.onclick = async () => {
-        if (!confirm(`Delete "${p.name}"?`)) return;
+        if (!confirm(t('Delete "{name}"?', { name: p.name }))) return;
         await api.deleteProject(p.name);
         row.remove();
       };
       list.appendChild(row);
     }
   } catch (e) {
-    list.textContent = `Could not load projects: ${(e as Error).message}`;
+    list.textContent = t('Could not load projects: {error}', { error: (e as Error).message });
   }
 };
 
@@ -440,22 +446,22 @@ $<HTMLInputElement>('#file-input').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text()) as ProjectData;
-    if (!Array.isArray(data.parts)) throw new Error('Not a project file');
+    if (!Array.isArray(data.parts)) throw new Error(t('Not a project file'));
     await loadProject(data);
     scheduleAutosave();
   } catch (err) {
-    alertDialog('Import failed', (err as Error).message);
+    alertDialog(t('Import failed'), (err as Error).message);
   }
 });
 
 $('#btn-libraries').onclick = async () => {
   const body = openDialog(`
-    <h2>Libraries</h2>
-    <p class="muted">Libraries are installed into the compiler inside the Docker container with arduino-cli.</p>
-    <div class="lib-search"><input type="search" placeholder="Search the Arduino library index (e.g. Adafruit NeoPixel)" /><button class="primary">Search</button></div>
+    <h2>${t('Libraries')}</h2>
+    <p class="muted">${t('Libraries are installed into the compiler inside the Docker container with arduino-cli.')}</p>
+    <div class="lib-search"><input type="search" placeholder="${t('Search the Arduino library index (e.g. Adafruit NeoPixel)')}" /><button class="primary">${t('Search')}</button></div>
     <div class="lib-results"></div>
-    <h3>Installed</h3>
-    <div class="lib-installed"><p class="muted">Loading…</p></div>`);
+    <h3>${t('Installed')}</h3>
+    <div class="lib-installed"><p class="muted">${t('Loading…')}</p></div>`);
   const installed = body.querySelector('.lib-installed')!;
   const results = body.querySelector('.lib-results')!;
   const input = body.querySelector<HTMLInputElement>('input')!;
@@ -463,7 +469,7 @@ $('#btn-libraries').onclick = async () => {
     try {
       const { libraries } = await api.installedLibraries();
       installed.replaceChildren();
-      if (!libraries.length) installed.innerHTML = '<p class="muted">None</p>';
+      if (!libraries.length) installed.innerHTML = `<p class="muted">${t('None')}</p>`;
       for (const l of libraries) {
         const row = document.createElement('div');
         row.className = 'lib-row';
@@ -480,30 +486,30 @@ $('#btn-libraries').onclick = async () => {
   const search = async () => {
     const q = input.value.trim();
     if (!q) return;
-    results.innerHTML = '<p class="muted">Searching…</p>';
+    results.innerHTML = `<p class="muted">${t('Searching…')}</p>`;
     try {
       const { libraries } = await api.searchLibraries(q);
       results.replaceChildren();
-      if (!libraries.length) results.innerHTML = '<p class="muted">No results.</p>';
+      if (!libraries.length) results.innerHTML = `<p class="muted">${t('No results.')}</p>`;
       for (const l of libraries) {
         const row = document.createElement('div');
         row.className = 'lib-row';
-        row.innerHTML = `<div><strong></strong> <span class="muted"></span><br/><small></small></div><button>Install</button>`;
+        row.innerHTML = `<div><strong></strong> <span class="muted"></span><br/><small></small></div><button>${t('Install')}</button>`;
         row.querySelector('strong')!.textContent = l.name;
         row.querySelector('span')!.textContent = l.version;
         row.querySelector('small')!.textContent = l.sentence ?? '';
         const btn = row.querySelector('button')!;
         btn.onclick = async () => {
           btn.disabled = true;
-          btn.textContent = 'Installing…';
+          btn.textContent = t('Installing…');
           try {
             const r = await api.installLibrary(l.name);
-            btn.textContent = r.ok ? 'Installed ✓' : 'Failed';
+            btn.textContent = r.ok ? `${t('Installed')} ✓` : t('Failed');
             if (!r.ok) alert(r.output);
             lastBuild = null;
             refresh();
           } catch (e) {
-            btn.textContent = 'Failed';
+            btn.textContent = t('Failed');
             alert((e as Error).message);
           }
         };
@@ -534,6 +540,17 @@ function showCodePanel(show: boolean) {
 }
 $<HTMLInputElement>('#set-code').onchange = (e) => showCodePanel((e.target as HTMLInputElement).checked);
 showCodePanel(localStorage.getItem(CODE_PANEL_KEY) !== 'hidden');
+{
+  const select = $<HTMLSelectElement>('#set-lang');
+  for (const [code, name] of LANGUAGES) select.add(new Option(name, code, false, code === lang));
+  select.onchange = () => {
+    // The interface is built in one language, so reload; the circuit is saved first
+    if (sim) stopSimulation();
+    saveNow();
+    setLanguage(select.value as typeof lang);
+    location.reload();
+  };
+}
 {
   const splitter = $('#splitter');
   const panel = $('#code-panel');
@@ -566,6 +583,7 @@ function flash(text: string) {
 // ------------------------------------------------------------------ boot
 
 (async () => {
+  setSimUi(false); // the button's label in the page's language
   const saved = localStorage.getItem(STORAGE_KEY);
   let restored = false;
   if (saved) {
@@ -578,13 +596,13 @@ function flash(text: string) {
   }
   if (!restored) {
     const ex = EXAMPLES[0];
-    projectName = ex.name;
+    projectName = t(ex.name);
     $<HTMLInputElement>('#project-name').value = projectName;
     code.code = ex.code;
     await editor.loadExample(ex);
     editor.fit();
     updateBoardLabel();
   }
-  (window as any).__app = { editor, code, get sim() { return sim; } };
+  (window as any).__app = { editor, code, get sim() { return sim; }, missingText };
   watchForUpdates(saveNow);
 })();

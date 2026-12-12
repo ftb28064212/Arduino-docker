@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { createPartElement, PARTS, type PartDef } from '../circuit/parts';
 
 const PREVIEW_W = 84;
@@ -26,7 +27,7 @@ function loadOpenSections(): Set<string> {
 export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): { setBoardPresent(present: boolean): void } {
   const search = document.createElement('input');
   search.type = 'search';
-  search.placeholder = 'Search components…';
+  search.placeholder = t('Search components…');
   search.className = 'palette-search';
   const list = document.createElement('div');
   list.className = 'palette-list';
@@ -51,7 +52,7 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
   // Expand / collapse all
   const bar = document.createElement('div');
   bar.className = 'palette-bar';
-  bar.innerHTML = `<button type="button" data-all="open">Expand all</button><button type="button" data-all="close">Collapse all</button>`;
+  bar.innerHTML = `<button type="button" data-all="open">${t('Expand all')}</button><button type="button" data-all="close">${t('Collapse all')}</button>`;
   bar.addEventListener('click', (e) => {
     const which = (e.target as HTMLElement).closest('button')?.dataset.all;
     if (!which) return;
@@ -69,8 +70,8 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
     section.dataset.category = cat;
     section.innerHTML = `<h3 role="button" tabindex="0"><span class="chevron">▸</span><span class="name"></span><span class="count"></span></h3><div class="tiles"></div>`;
     const name = section.querySelector<HTMLElement>('.name')!;
-    name.textContent = cat;
-    name.classList.toggle('keep-case', /^[A-Z]{2,}s$/.test(cat));
+    name.textContent = t(cat);
+    name.classList.toggle('keep-case', /^[A-Z]{2,}s$/.test(name.textContent));
     const header = section.querySelector('h3')!;
     const toggle = () => {
       if (search.value.trim()) return; // while searching every matching section is shown
@@ -95,7 +96,7 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
     const tile = document.createElement('div');
     tile.className = 'tile';
     tile.draggable = true;
-    tile.title = def.description;
+    tile.title = t(def.description);
     const preview = document.createElement('div');
     preview.className = 'preview';
     const inner = document.createElement('div');
@@ -106,7 +107,7 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
     preview.appendChild(inner);
     fitPreview(el, inner);
     const label = document.createElement('span');
-    label.textContent = def.label;
+    label.textContent = t(def.label);
     tile.append(preview, label);
     tile.addEventListener('dragstart', (e) => {
       e.dataTransfer!.setData('application/x-part', def.type);
@@ -141,7 +142,8 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
   search.addEventListener('input', () => {
     const q = search.value.trim().toLowerCase();
     for (const { def, tile } of tiles) {
-      const match = !q || def.label.toLowerCase().includes(q) || def.description.toLowerCase().includes(q);
+      // Match the English names too, which are what tutorials and datasheets use
+      const match = !q || [def.label, def.description, t(def.label), t(def.description)].some((s) => s.toLowerCase().includes(q));
       tile.style.display = match ? '' : 'none';
     }
     for (const [cat, section] of sections) {
@@ -161,7 +163,7 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
         if (!def.board) continue;
         tile.classList.toggle('blocked', present);
         tile.draggable = !present;
-        tile.title = present ? 'Only one Arduino per circuit. Delete the current board to use this one.' : def.description;
+        tile.title = present ? t('Only one Arduino per circuit. Delete the current board to use this one.') : t(def.description);
       }
     },
   };
