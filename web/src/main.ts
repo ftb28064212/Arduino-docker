@@ -7,6 +7,7 @@ import { watchForUpdates } from './ui/update-check';
 import { Inspector } from './ui/inspector';
 import { meterContent } from './ui/meter';
 import { SerialMonitor } from './ui/serial';
+import { PinMonitor } from './ui/pin-monitor';
 import { Simulation } from './sim/simulation';
 import { api } from './api';
 import { EMPTY_SKETCH, EXAMPLE_GROUPS, EXAMPLES, type Example } from './examples';
@@ -229,6 +230,7 @@ async function startSimulation() {
     editor.voltageProbe = (part, pin) => running.voltageOf(part, pin);
     editor.setRunning(true);
     sim.start();
+    pinMonitor.attach(sim);
     setSimUi(true);
     inspector.render(editor.selection);
   } catch (e) {
@@ -245,6 +247,7 @@ async function startSimulation() {
 function stopSimulation() {
   sim?.stop();
   sim = null;
+  pinMonitor.detach();
   editor.setRunning(false);
   setSimUi(false);
   inspector.render(editor.selection);
@@ -606,6 +609,17 @@ function showCodePanel(show: boolean) {
 }
 $<HTMLInputElement>('#set-code').onchange = (e) => showCodePanel((e.target as HTMLInputElement).checked);
 showCodePanel(localStorage.getItem(CODE_PANEL_KEY) !== 'hidden');
+
+// Pin activity: a movable window with the state of every Arduino pin
+const PIN_MONITOR_KEY = 'arduino-sim-lab:pin-monitor';
+const pinMonitor = new PinMonitor(() => showPinMonitor(false));
+function showPinMonitor(show: boolean) {
+  $<HTMLInputElement>('#set-pins').checked = show;
+  localStorage.setItem(PIN_MONITOR_KEY, show ? 'shown' : 'hidden');
+  pinMonitor.show(show);
+}
+$<HTMLInputElement>('#set-pins').onchange = (e) => showPinMonitor((e.target as HTMLInputElement).checked);
+showPinMonitor(localStorage.getItem(PIN_MONITOR_KEY) === 'shown');
 {
   const select = $<HTMLSelectElement>('#set-lang');
   for (const [code, name] of LANGUAGES) select.add(new Option(name, code, false, code === lang));

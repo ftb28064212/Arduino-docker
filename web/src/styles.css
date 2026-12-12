@@ -113,6 +113,37 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
   .toolbar .ex-groups button { white-space: normal; line-height: 1.25; }
 }
 
+/* ------------------------------------------------------------ pin activity window */
+.float-win {
+  position: fixed; z-index: 40; width: 380px; max-height: calc(100vh - 80px); display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.float-win[hidden] { display: none; }
+.float-win-head {
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; cursor: move; user-select: none; touch-action: none;
+  border-bottom: 1px solid var(--border); background: var(--bg); border-radius: 10px 10px 0 0;
+}
+.float-win-title { flex: 1; font-weight: 600; }
+.float-win-close { border: none; background: none; padding: 2px 8px; color: var(--muted); }
+.float-win-body { overflow-y: auto; padding: 2px 8px 8px; }
+.pin-note { margin: 8px 12px 0; color: var(--muted); font-size: 12px; }
+.pin-note[hidden] { display: none; }
+.pin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pin-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 4px 4px; position: sticky; top: 0; background: var(--panel); }
+.pin-table td { padding: 2px 4px; border-top: 1px solid var(--border); white-space: nowrap; height: 22px; }
+.pin-name { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pin-name small { margin-left: 5px; font-weight: 400; color: var(--muted); }
+.pin-mode { color: var(--muted); }
+.pin-value { font-variant-numeric: tabular-nums; }
+.pin-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--border); vertical-align: 0; }
+.pin-table tr.high .pin-dot { background: #2e9d48; box-shadow: 0 0 4px #2e9d48; }
+.pin-table tr.low .pin-dot { background: #8a95a1; }
+.pin-table tr.pwm .pin-dot { background: linear-gradient(90deg, #2e9d48 50%, #8a95a1 50%); }
+.pin-table tr.idle td { color: var(--muted); }
+.pin-table tr.analog .pin-dot { background: var(--accent); }
+.pin-trace { display: block; width: 100px; height: 16px; }
+
 /* ---------------------------------------------------------------- layout */
 main { flex: 1; display: flex; min-height: 0; }
 .palette {
@@ -357,6 +388,8 @@ dialog::backdrop { background: rgba(15,22,28,.45); }
 [data-theme='dark'] .menu-list { background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
 [data-theme='dark'] .menu-list button { background: none; }
 [data-theme='dark'] .menu-list button:hover { background: #3d4a52 !important; }
+[data-theme='dark'] .float-win { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+[data-theme='dark'] .float-win-close { background: none; }
 [data-theme='dark'] .ex-groups button.active { background: #2f4f52 !important; color: #8fdfe1; }
 
 [data-theme='dark'] .palette h3:hover { background: var(--raised); }

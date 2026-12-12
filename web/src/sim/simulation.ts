@@ -27,6 +27,10 @@ const FRAME_BUDGET_MS = 28;
 
 export class Simulation {
   readonly avr: AVRRunner;
+  /** Part type of the simulated Arduino board, or null when the circuit has none. */
+  readonly boardType: string | null;
+  /** Part id of the simulated Arduino board, or null. */
+  readonly boardId: string | null;
   private solver = new Solver();
   private models: { id: string; model: SimModel; warning?: string }[] = [];
   private boardModel: (SimModel & { halted?: boolean }) | null = null;
@@ -55,6 +59,8 @@ export class Simulation {
     if (boards.length > 1) opts.log(tr('Note: only the first Arduino board is simulated.'));
     // Without a board the CPU never executes; it only keeps time and runs scheduled events.
     this.avr = new AVRRunner(boards.length ? opts.hex : '');
+    this.boardType = boards[0]?.type ?? null;
+    this.boardId = boards[0]?.id ?? null;
 
     const net = buildNetlist(opts.parts, opts.wires, opts.pinsOf);
     this.isConnected = (partId, pin) => {
