@@ -41,9 +41,11 @@ export function findPluggedPins(
   pinsOf: (id: string) => WorldPin[],
 ): [string, string][] {
   const cell = PLUG_DISTANCE * 2;
-  const grid = new Map<string, { part: string; pin: WorldPin }[]>();
+  const grid = new Map<string, { part: string; pin: WorldPin; board: boolean }[]>();
   const pairs: [string, string][] = [];
   for (const part of parts) {
+    // Breadboard holes only take legs: two breadboards never connect to each other
+    const board = part.type.startsWith('breadboard');
     for (const pin of pinsOf(part.id)) {
       if (pin.noPlug) continue;
       const gx = Math.floor(pin.x / cell);
@@ -51,7 +53,7 @@ export function findPluggedPins(
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
           for (const other of grid.get(`${gx + dx},${gy + dy}`) ?? []) {
-            if (other.part === part.id) continue;
+            if (other.part === part.id || (board && other.board)) continue;
             if (Math.hypot(other.pin.x - pin.x, other.pin.y - pin.y) <= PLUG_DISTANCE) {
               pairs.push([pinKey(other.part, other.pin.name), pinKey(part.id, pin.name)]);
             }
@@ -60,7 +62,7 @@ export function findPluggedPins(
       }
       const k = `${gx},${gy}`;
       if (!grid.has(k)) grid.set(k, []);
-      grid.get(k)!.push({ part: part.id, pin });
+      grid.get(k)!.push({ part: part.id, pin, board });
     }
   }
   return pairs;

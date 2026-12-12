@@ -136,7 +136,7 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
 
 ## Using it
 
-1. **Add parts.** Drag them from the left palette, or click a tile to drop it in the middle of the view. Drop a part near a breadboard and its legs snap into the holes. Hovering a hole highlights the strip it is connected to.
+1. **Add parts.** Drag them from the left palette, or click a tile to drop it in the middle of the view. Drop a part near a breadboard and its legs snap into the holes. Hovering a hole highlights the strip it is connected to. Breadboards snap together like real ones: drop one next to another and it locks flush against its edge, with both boards' holes on the same grid. Joined breadboards (and everything plugged into them) then move as one; hold **Shift** while dragging to pull a breadboard off. Joined boards are not connected electrically, just as on a real bench, so wire across them where needed.
 2. **Wire.** Click a pin, then click another pin. Clicking on empty canvas along the way adds bend points; hold Shift for straight segments and press Esc (or right-click) to cancel. Select a wire to change its color. Double-click a wire to add a bend point, and double-click a point to remove it.
 3. **Edit.** Select a part to see its properties (LED color, resistance, ...). `R` rotates, `Del` deletes, `Ctrl+D` duplicates, `Ctrl+Z` / `Ctrl+Y` undo and redo. The mouse wheel zooms, and dragging the background pans.
 4. **Code.** Write the sketch in the right panel. **✓ Verify** compiles it without running it.

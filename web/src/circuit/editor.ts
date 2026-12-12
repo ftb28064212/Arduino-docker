@@ -1,11 +1,14 @@
 import { createPartElement, idPrefix, partDef, PARTS } from './parts';
 import { findPluggedPins, PLUG_DISTANCE } from './netlist';
-import type { BreadboardElement } from './breadboard';
+import { PITCH, type BreadboardElement } from './breadboard';
 import type { PartData, PinRef, Point, ProjectData, Rotation, WireData, WorldPin } from '../types';
 import type { Example } from '../examples';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SNAP_DISTANCE = 8;
+/** How close (in px) a breadboard edge must come to another's to snap onto it. */
+const BOARD_SNAP_DISTANCE = 24;
+const isBreadboard = (p: PartData) => p.type.startsWith('breadboard');
 const GRID = 4.8;
 
 export type Selection = { kind: 'part'; id: string } | { kind: 'wire'; id: string } | null;
@@ -396,7 +399,8 @@ export class CircuitEditor {
   }
 
   /** Move a non-container part so that its nearest pin lands on another part's pin. */
-  private snapPart(part: PartData) {
+  private snapPart(part: PartData, moving: Set<string> = new Set([part.id])) {
+    if (isBreadboard(part)) return this.snapBreadboard(part, moving);
     if (partDef(part.type).container) return;
     this.pinCache.delete(part.id);
     const mine = this.pinsOf(part.id).filter((p) => !p.noPlug);
@@ -419,6 +423,98 @@ export class CircuitEditor {
       part.y += best.dy;
       this.pinCache.delete(part.id);
     }
+  }
+
+  /**
+   * Like real breadboards' dovetail joints: a breadboard dropped next to another one
+   * snaps flush against its edge, with the holes of both boards on one 0.1" grid.
+   * `moving` holds the boards being dragged together (they don't snap to each other).
+   */
+  private snapBreadboard(part: PartData, moving: Set<string>) {
+    const b = this.partBounds(part);
+    let best: { dx: number; dy: number; d: number; other: string } | null = null;
+    let current = '';
+    const others = this.parts.filter((o) => !moving.has(o.id) && isBreadboard(o)).map((o) => this.partBounds(o));
+    const consider = (dx: number, dy: number) => {
+      const d = Math.hypot(dx, dy);
+      if (best && d >= best.d) return;
+      // A snap position must not overlap any other breadboard
+      const x = b.x + dx, y = b.y + dy, tol = 1;
+      const overlaps = others.some(
+        (o) => x + b.w - tol > o.x && o.x + o.w - tol > x && y + b.h - tol > o.y && o.y + o.h - tol > y,
+      );
+      if (!overlaps) best = { dx, dy, d, other: current };
+    };
+    /** Offset along a shared edge: line up the ends if close, otherwise keep the hole grid. */
+    const along = (pos: number, size: number, opos: number, osize: number) => {
+      const starts = opos - pos;
+      const ends = opos + osize - (pos + size);
+      if (Math.abs(starts) <= BOARD_SNAP_DISTANCE) return starts;
+      if (Math.abs(ends) <= BOARD_SNAP_DISTANCE) return ends;
+      // Smallest move that puts this board's holes on the other board's grid
+      const shift = starts - Math.round(starts / PITCH) * PITCH;
+      const overlap = Math.min(pos + shift + size, opos + osize) - Math.max(pos + shift, opos);
+      return overlap >= PITCH * 2 ? shift : null;
+    };
+    for (const other of this.parts) {
+      if (moving.has(other.id) || !isBreadboard(other)) continue;
+      const o = this.partBounds(other);
+      current = other.id;
+      // Stacked above or below
+      for (const dy of [o.y + o.h - b.y, o.y - (b.y + b.h)]) {
+        if (Math.abs(dy) > BOARD_SNAP_DISTANCE) continue;
+        const dx = along(b.x, b.w, o.x, o.w);
+        if (dx !== null) consider(dx, dy);
+      }
+      // Side by side
+      for (const dx of [o.x + o.w - b.x, o.x - (b.x + b.w)]) {
+        if (Math.abs(dx) > BOARD_SNAP_DISTANCE) continue;
+        const dy = along(b.y, b.h, o.y, o.h);
+        if (dy !== null) consider(dx, dy);
+      }
+    }
+    const snap = best as { dx: number; dy: number; other: string } | null;
+    if (snap) {
+      part.x += snap.dx;
+      part.y += snap.dy;
+      this.pinCache.delete(part.id);
+      // Part sizes are measured in whole pixels; nudge so the holes sit exactly on the other board's grid
+      const mine = this.pinsOf(part.id)[0];
+      const theirs = this.pinsOf(snap.other)[0];
+      if (mine && theirs) {
+        const off = (a: number, b: number) => b - a - Math.round((b - a) / PITCH) * PITCH;
+        part.x += off(mine.x, theirs.x);
+        part.y += off(mine.y, theirs.y);
+        this.pinCache.delete(part.id);
+      }
+    }
+  }
+
+  /** Breadboards joined edge to edge with this one (directly or through others), itself included. */
+  private joinedBoards(id: string): string[] {
+    const boards = this.parts.filter(isBreadboard);
+    const touching = (a: PartData, c: PartData) => {
+      const p = this.partBounds(a);
+      const q = this.partBounds(c);
+      const tol = 0.5;
+      const xOverlap = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
+      const yOverlap = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
+      const flushY = Math.abs(p.y + p.h - q.y) < tol || Math.abs(q.y + q.h - p.y) < tol;
+      const flushX = Math.abs(p.x + p.w - q.x) < tol || Math.abs(q.x + q.w - p.x) < tol;
+      return (flushY && xOverlap >= PITCH) || (flushX && yOverlap >= PITCH);
+    };
+    const seen = new Set([id]);
+    const queue = [this.getPart(id)!];
+    while (queue.length) {
+      const cur = queue.pop()!;
+      for (const other of boards) {
+        if (!seen.has(other.id) && touching(cur, other)) {
+          seen.add(other.id);
+          queue.push(other);
+        }
+      }
+    }
+    return [...seen];
   }
 
   /** Parts plugged into a container part (they move along with it). */
@@ -762,7 +858,11 @@ export class CircuitEditor {
         // Bring to front (within its layer, so breadboards never cover parts)
         this.parts = [...this.parts.filter((p) => p !== part), part];
         this.restack();
-        const ids = [id, ...(partDef(part.type).container ? this.attachedTo(id) : [])];
+        // Joined breadboards move together; Shift or Alt pulls one breadboard off on its own
+        const group = isBreadboard(part) && !e.shiftKey && !e.altKey ? this.joinedBoards(id) : [id];
+        const ids = [
+          ...new Set(group.flatMap((g) => [g, ...(partDef(this.getPart(g)!.type).container ? this.attachedTo(g) : [])])),
+        ];
         const orig = new Map(ids.map((pid) => {
           const p = this.getPart(pid)!;
           return [pid, { x: p.x, y: p.y }];
@@ -800,13 +900,14 @@ export class CircuitEditor {
         d.moved = true;
         for (const [id, o] of d.orig) {
           const p = this.getPart(id)!;
-          p.x = Math.round(o.x + dx);
-          p.y = Math.round(o.y + dy);
+          // Round the move, not the position, so parts keep their exact spacing
+          p.x = o.x + Math.round(dx);
+          p.y = o.y + Math.round(dy);
           this.updateView(p);
         }
         for (const [wid, pts] of d.wirePoints) {
           const w = this.wires.find((w) => w.id === wid);
-          if (w) w.points = pts.map(([x, y]) => [x + dx, y + dy]);
+          if (w) w.points = pts.map(([x, y]) => [x + Math.round(dx), y + Math.round(dy)]);
         }
         this.renderWires();
         return;
@@ -837,7 +938,7 @@ export class CircuitEditor {
         }
         const primary = this.getPart(d.primary)!;
         const before = { x: primary.x, y: primary.y };
-        this.snapPart(primary);
+        this.snapPart(primary, new Set([...d.orig.keys()].filter((id) => isBreadboard(this.getPart(id)!))));
         const sdx = primary.x - before.x;
         const sdy = primary.y - before.y;
         if (sdx || sdy) {
