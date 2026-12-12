@@ -41,7 +41,7 @@ import {
   zenerModel,
 } from '../sim/analog';
 import { formatFarads } from './svg-parts';
-import './svg-devices';
+import { fixIrRemoteLabels } from './svg-devices';
 import {
   a4988Model,
   dcMotorModel,
@@ -639,6 +639,7 @@ const DEVICE_PARTS: PartDef[] = [
     description:
       'Infrared remote control (NEC protocol, address 0). Click its buttons while the simulation runs; every IR receiver in the circuit picks up the signal. No wiring needed.',
     defaults: {},
+    apply: (el) => void fixIrRemoteLabels(el),
     model: irRemoteModel,
   },
   {

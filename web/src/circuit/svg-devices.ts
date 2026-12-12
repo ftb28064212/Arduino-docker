@@ -338,3 +338,44 @@ define('sim-dip', DipElement);
 define('sim-a4988', A4988Element);
 define('sim-ws2812', Ws2812StripElement);
 define('sim-rfid', Mfrc522Element);
+
+/**
+ * The wokwi IR remote positions every letter of its labels for one particular
+ * font, so with other fonts MENU and TEST spill out of their buttons and the
+ * digits sit off-centre. Replace those labels with centred text of a fixed width.
+ */
+export async function fixIrRemoteLabels(el: any) {
+  await el.updateComplete;
+  const svg: SVGSVGElement | null | undefined = el.shadowRoot?.querySelector('svg');
+  if (!svg || svg.querySelector('.sim-labels')) return;
+  const overlay = svg.querySelector('g[style*="pointer-events"]');
+  for (const text of [...svg.querySelectorAll('text')]) text.remove();
+  const NS = 'http://www.w3.org/2000/svg';
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'sim-labels');
+  g.setAttribute('font-family', 'Arial, Helvetica, "Liberation Sans", sans-serif');
+  g.setAttribute('font-weight', '700');
+  g.setAttribute('text-anchor', 'middle');
+  g.style.pointerEvents = 'none';
+  const label = (x: number, y: number, s: string, size: number, fill: string, width?: number) => {
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', String(x));
+    // Baseline below the centre by about half the cap height
+    t.setAttribute('y', String(y + size * 0.36));
+    t.setAttribute('font-size', `${size}px`);
+    t.setAttribute('fill', fill);
+    if (width) {
+      t.setAttribute('textLength', String(width));
+      t.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+    }
+    t.textContent = s;
+    g.appendChild(t);
+  };
+  label(121.4, 37.9, 'MENU', 7.6, '#e6252e', 22);
+  label(29.6, 75.2, 'TEST', 7.6, '#e6252e', 19);
+  const cols = [29.6, 75.5, 121.4];
+  label(cols[0], 152, '0', 14, '#121115');
+  label(cols[2], 152, 'C', 14, '#121115');
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach((d, i) => label(cols[i % 3], [190, 228, 266][Math.floor(i / 3)], d, 14, '#121115'));
+  (overlay ?? svg).appendChild(g);
+}
