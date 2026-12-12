@@ -12,26 +12,57 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 
 ## Screenshots
 
+### Building circuits
+
 | | |
 |---|---|
-| ![16×2 LCD driven by the LiquidCrystal library](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/lcd.png) | ![A relay module and a solid-state relay switching 12 V LED loads from the bench power supply](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/relays-power-supply.png) |
-| **LCD Hello World:** a 16×2 LCD driven by the LiquidCrystal library. | **Relays & power supply:** a relay module and a solid-state relay switch 12 V loads. |
-| ![Hovering a transistor pin shows its live voltage](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png) | ![A 9 V battery, capacitor and LED with no Arduino](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/capacitor-fade.png) |
-| **Voltage probe:** hover over any pin while simulating to read its voltage. | **No Arduino needed:** a battery charges a capacitor, and the LED fades out as it discharges. |
 | ![An Arduino Nano plugged into a breadboard, blinking an LED](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/nano-breadboard.png) | ![Three breadboards snapped together, with the Un-snap button in the selected board's panel](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/breadboards-snapped.png) |
 | **Nano on a breadboard:** the Nano's pins plug straight into the holes. | **Snapped breadboards:** boards lock together and move as one; **Un-snap** separates one, keeping its parts and wires. |
+
+### Measuring and debugging
+
+| | |
+|---|---|
+| ![Hovering the transistor's base pin shows 0.72 V](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png) |
+| **Voltage probe:** hover over any pin while simulating to read its voltage. | **Meters:** small windows beside each part show its live voltage, current and power. |
+| ![A two-channel oscilloscope showing a PWM signal and a tone, and a voltmeter reading the PWM average](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oscilloscope.png) | ![The pin activity window beside the RGB color mixer, showing three PWM outputs and three analog inputs](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/pin-activity.png) |
+| **Oscilloscope and voltmeter:** the scope shows pin 9's PWM and a 1 kHz tone; the voltmeter reads the PWM average. | **Pin activity:** a window listing what every Arduino pin is doing, with PWM duty, frequency and analog voltages. |
+
+### Displays and lights
+
+| | |
+|---|---|
+| ![A 16×2 LCD showing the temperature read from an NTC sensor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/lcd.png) | ![A 128×64 OLED display showing text and a bouncing ball](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oled.png) |
+| **LCD thermometer:** an NTC sensor's temperature on a 16×2 LCD, in °C and °F. | **OLED display:** an SSD1306 128×64 OLED over I²C, drawn by the Adafruit SSD1306 library. |
+| ![A 4-digit 7-segment display counting seconds and tenths on a breadboard](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stopwatch-4digit.png) | ![A WS2812 LED strip showing a rainbow](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ws2812-strip.png) |
+| **4-digit stopwatch:** a multiplexed 7-segment display counts seconds and tenths. | **RGB LED strip:** 16 WS2812 LEDs driven by the Adafruit NeoPixel library. |
+
+### Inputs and sensors
+
+| | |
+|---|---|
+| ![Dragging the analog joystick while two servos follow it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/joystick-servos.png) | ![An RC522 RFID reader with a card on it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/rfid.png) |
+| **Analog joystick:** drag the stick while simulating and two servos follow it in real time. | **RFID reader:** pick a card or key fob in the reader's panel; the MFRC522 library reads its UID. |
+| ![An ultrasonic sensor and a buzzer wired to the Uno](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/parking-sensor.png) | ![A light-dependent resistor and an LED on a breadboard, the LED glowing in the dark](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/night-light.png) |
+| **Parking sensor:** the closer the object in front of the ultrasonic sensor, the faster the buzzer beeps. | **Night light:** a light-dependent resistor senses the dark and the LED glows brighter. |
+
+### Motors and power
+
+| | |
+|---|---|
 | ![A DC motor with a fan spun by a TA6586 motor driver](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dc-motor.png) | ![A stepper motor with a position arm, driven by an A4988](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stepper-arm.png) |
 | **DC motor:** a TA6586 H-bridge speeds a motor up with PWM; the fan shows direction and speed. | **Stepper motor:** an A4988 driver turns the motor; the arm and scale show its position. |
-| ![A WS2812 LED strip showing a rainbow](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ws2812-strip.png) | ![An RC522 RFID reader with a card on it, and the UID in the Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/rfid.png) |
-| **RGB LED strip:** 16 WS2812 LEDs driven by the Adafruit NeoPixel library. | **RFID reader:** the MFRC522 library reads the card's UID. |
-| ![A two-channel oscilloscope showing a PWM signal and a tone, and a voltmeter reading the PWM average](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oscilloscope.png) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png) |
-| **Oscilloscope & voltmeter:** the scope shows pin 9's PWM and a 1 kHz tone with their frequency and voltages; the voltmeter reads the PWM average. | **Buck & boost converters with meters:** meter windows beside each part show live voltage, current and power. |
-| ![A 128×64 OLED display showing text and a bouncing ball](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oled.png) | ![The Examples menu](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) |
-| **OLED display:** an SSD1306 128×64 OLED over I²C, drawn by the Adafruit SSD1306 library. | **Examples:** 52 ready-made circuits, sorted by component. |
-| ![Dark mode: the stepper motor example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png) | ![The interface in Spanish, with the Settings menu open showing dark mode, code panel and language](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png) |
+| ![A relay module and a solid-state relay switching 12 V LED loads from the bench power supply](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/relays-power-supply.png) | ![A 9 V battery, capacitor and LED with no Arduino](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/capacitor-fade.png) |
+| **Relays and power supply:** a relay module and a solid-state relay switch 12 V loads. | **No Arduino needed:** a battery charges a capacitor, and the LED fades out as it discharges. |
+
+### The editor
+
+| | |
+|---|---|
+| ![The Examples menu, sorted by component, showing the servo motor examples](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) | ![A missing semicolon underlined in the code editor, with the compiler message in the Output tab](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/compile-error.png) |
+| **Examples:** 52 ready-made circuits, sorted by component. | **Compiler errors:** mistakes are underlined in the code, with the message from the compiler below. |
+| ![Dark mode: the stepper knob example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png) | ![The interface in Spanish, with the Settings menu open](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png) |
 | **Dark mode:** a mid-grey canvas keeps dark parts and black wires easy to see. | **Settings and languages:** dark mode, the code panel, pin activity and English / Español / Français. |
-| ![Dragging the analog joystick while two servos follow it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/joystick-servos.png) | ![A 4-digit 7-segment display counting seconds and tenths on a breadboard](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stopwatch-4digit.png) |
-| **Analog joystick:** drag the stick while simulating and two servos follow it in real time. | **4-digit stopwatch:** a multiplexed 4-digit 7-segment display counts seconds and tenths. |
 
 The screenshots live on a separate `screenshots` branch, so cloning the project as shown below does not download them.
 

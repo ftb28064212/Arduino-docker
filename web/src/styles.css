@@ -115,7 +115,7 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 
 /* ------------------------------------------------------------ pin activity window */
 .float-win {
-  position: fixed; z-index: 40; width: 410px; max-height: calc(100vh - 80px); display: flex; flex-direction: column;
+  position: fixed; z-index: 40; width: 440px; max-height: calc(100vh - 80px); display: flex; flex-direction: column;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
 }

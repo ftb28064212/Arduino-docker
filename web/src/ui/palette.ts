@@ -95,6 +95,7 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
   for (const def of PARTS) {
     const tile = document.createElement('div');
     tile.className = 'tile';
+    tile.dataset.type = def.type;
     tile.draggable = true;
     tile.title = t(def.description);
     const preview = document.createElement('div');

@@ -605,7 +605,7 @@ export const fr: Record<string, string> = {
   "Last 10 s": "10 dernières s",
   "Can output PWM with analogWrite()": "Peut produire un signal PWM avec analogWrite()",
   "Input pull-up": "Entrée avec pull-up",
-  "Analog in": "Entrée analogique",
+  "Analog in": "Analogique",
   "Not used": "Inutilisée",
   "Show pin activity": "Afficher l'activité des broches",
   "A window you can move, showing what each Arduino pin is doing": "Une fenêtre déplaçable qui montre ce que fait chaque broche de l'Arduino",
