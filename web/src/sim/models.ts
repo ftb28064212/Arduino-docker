@@ -140,6 +140,26 @@ export const sevenSegmentModel: ModelFactory = (el, part, ctx) => {
   });
 };
 
+/**
+ * Four multiplexed digits sharing segment pins A–DP; DIG1–DIG4 are each digit's common
+ * pin, CLN/COM the colon's LED. A digit lights only while its common pin is driven, so
+ * a sketch scans the digits quickly; each segment shows its average over the frame.
+ */
+export const sevenSegment4Model: ModelFactory = (el, part, ctx) => {
+  const anode = part.props.common === 'anode';
+  const led = (seg: string, com: string) =>
+    anode ? new Diode(ctx.node(com), ctx.node(seg), 2.0) : new Diode(ctx.node(seg), ctx.node(com), 2.0);
+  const segs = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP'];
+  const diodes: Diode[] = [];
+  for (const dig of ['DIG1', 'DIG2', 'DIG3', 'DIG4']) for (const s of segs) diodes.push(led(s, dig));
+  diodes.push(led('CLN', 'COM'));
+  return new LedGroup(diodes, (levels) => {
+    // Scanned digits are each lit a quarter of the time, so a lower threshold than a single LED
+    el.values = levels.slice(0, 32).map((l) => (l > 0.03 ? 1 : 0));
+    el.colonValue = levels[32] > 0.03;
+  });
+};
+
 export const barGraphModel: ModelFactory = (el, _part, ctx) => {
   const diodes: Diode[] = [];
   for (let i = 1; i <= 10; i++) diodes.push(new Diode(ctx.node(`A${i}`), ctx.node(`C${i}`), 2.0));

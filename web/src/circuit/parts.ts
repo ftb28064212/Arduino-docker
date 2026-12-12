@@ -19,6 +19,7 @@ import {
   rgbLedModel,
   servoModel,
   sevenSegmentModel,
+  sevenSegment4Model,
   slidePotModel,
   slideSwitchModel,
   tiltModel,
@@ -436,6 +437,31 @@ export const PARTS: PartDef[] = [
     apply: (el, p) => (el.color = p.color),
     internal: () => [['COM.1', 'COM.2']],
     model: sevenSegmentModel,
+  },
+  {
+    type: '7segment-4',
+    label: '4-digit 7-segment display',
+    category: 'Displays',
+    tag: 'wokwi-7segment',
+    description:
+      'Four digits sharing segment pins A–G and DP; DIG1–DIG4 are each digit\'s common pin. Light one digit at a time and scan them quickly (multiplexing), with a resistor on each segment pin. CLN and COM are the colon.',
+    defaults: { color: 'red', common: 'cathode' },
+    props: [
+      { key: 'color', label: 'Color', type: 'select', options: ['red', 'green', 'blue', 'yellow', 'white'] },
+      { key: 'common', label: 'Common pin', type: 'select', options: [['cathode', 'Common cathode (−)'], ['anode', 'Common anode (+)']] },
+    ],
+    apply: (el, p) => {
+      el.digits = 4;
+      el.colon = true;
+      el.color = p.color;
+    },
+    pinLabels: {
+      A: 'Segment A (top)', B: 'Segment B (top right)', C: 'Segment C (bottom right)', D: 'Segment D (bottom)',
+      E: 'Segment E (bottom left)', F: 'Segment F (top left)', G: 'Segment G (middle)', DP: 'Decimal point',
+      DIG1: 'Digit 1 common (left)', DIG2: 'Digit 2 common', DIG3: 'Digit 3 common', DIG4: 'Digit 4 common (right)',
+      CLN: 'Colon', COM: 'Colon common',
+    },
+    model: sevenSegment4Model,
   },
 ];
 

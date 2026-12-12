@@ -1092,3 +1092,420 @@ void loop() {
     ],
   },
 );
+
+// ------------------------------------------------------------------ layout helpers for the examples below
+
+type XY = [number, number];
+type Wire = [string, string, string?, XY[]?];
+const PURPLE = '#6a1b9a';
+
+const P = 9.6;
+const BB_ROW: Record<string, number> = { tn: 1, tp: 2, a: 4, b: 5, c: 6, d: 7, e: 8, f: 11, g: 12, h: 13, i: 14, j: 15, bp: 17, bn: 18 };
+/** World position of a breadboard hole ("j12", "bn.3") on a breadboard at (bx, by). */
+function hole(bx: number, by: number, name: string): XY {
+  const m = /^(tn|tp|bp|bn)\.(\d+)$/.exec(name) ?? /^([a-j])(\d+)$/.exec(name)!;
+  return [bx + P * (Number(m[2]) + 0.5), by + P * (0.5 + BB_ROW[m[1]])];
+}
+/** Arduino Uno header pins, relative to the board's corner. */
+const UNO_PIN: Record<string, XY> = {
+  'GND.1': [115.5, 9], '13': [125, 9], '12': [134.5, 9], '11': [144, 9], '10': [153.5, 9], '9': [163, 9], '8': [173, 9],
+  '7': [189, 9], '6': [198.5, 9], '5': [208, 9], '4': [217.5, 9], '3': [227, 9], '2': [236.5, 9],
+  '5V': [160, 191.5], 'GND.2': [169.5, 191.5], 'GND.3': [179, 191.5], A0: [208, 191.5], A1: [217.5, 191.5], A2: [227, 191.5],
+};
+const unoPin = (ux: number, uy: number, pin: string): XY => [ux + UNO_PIN[pin][0], uy + UNO_PIN[pin][1]];
+/** Bend points for a wire that leaves `a` straight up or down to height `y`, then runs across to `b`. */
+const lane = (a: XY, b: XY, y: number): XY[] => [[a[0], y], [b[0], y]];
+/**
+ * Resistors standing across a breadboard's middle gap, one in each of `cols`.
+ * They alternate between rows b–f and e–i so that neighbouring bodies don't touch.
+ */
+function gapResistors(prefix: string, board: string, cols: number[], ohms: number): ExamplePart[] {
+  return cols.map((c, i) => ({
+    id: `${prefix}${i + 1}`,
+    type: 'resistor',
+    rotate: 90 as Rotation,
+    props: { value: ohms },
+    on: ['1', board, `${i % 2 ? 'e' : 'b'}${c}`] as [string, string, string],
+  }));
+}
+
+EXAMPLES.push(
+  {
+    name: 'Joystick pan & tilt',
+    description: 'Hold the joystick in a direction to swing two servos; press the stick to center them.',
+    code: `// Pan & tilt: the joystick moves two servos, like a camera mount.
+// Hold one of the joystick's arrows to keep a servo turning; let go and it
+// stays where it is. Press the middle of the stick (SEL) to center both.
+#include <Servo.h>
+
+const int PAN_PIN = 9;     // servo that turns left and right
+const int TILT_PIN = 10;   // servo that tilts up and down
+const int SEL_PIN = 2;     // joystick button, LOW while pressed
+
+Servo pan, tilt;
+int panAngle = 90;
+int tiltAngle = 90;
+
+// How far to move this time round the loop for one joystick axis (0..1023, center ~512)
+int stepFor(int value) {
+  if (value < 312) return -2;
+  if (value > 712) return 2;
+  return 0;  // near the center: dead zone, don't move
+}
+
+void setup() {
+  pan.attach(PAN_PIN);
+  tilt.attach(TILT_PIN);
+  pinMode(SEL_PIN, INPUT_PULLUP);
+  Serial.begin(9600);
+}
+
+void loop() {
+  panAngle = constrain(panAngle + stepFor(analogRead(A1)), 0, 180);   // HORZ: high = left
+  tiltAngle = constrain(tiltAngle + stepFor(analogRead(A0)), 0, 180); // VERT: high = up
+  if (digitalRead(SEL_PIN) == LOW) {
+    panAngle = 90;
+    tiltAngle = 90;
+  }
+  pan.write(panAngle);
+  tilt.write(tiltAngle);
+
+  static unsigned long lastPrint = 0;
+  if (millis() - lastPrint > 250) {
+    lastPrint = millis();
+    Serial.print("pan ");
+    Serial.print(panAngle);
+    Serial.print("  tilt ");
+    Serial.println(tiltAngle);
+  }
+  delay(20);
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'servo1', type: 'servo', x: 360, y: -200 },
+      { id: 'servo2', type: 'servo', x: 360, y: -50, props: { horn: 'double' } },
+      { id: 'joystick1', type: 'analog-joystick', x: 330, y: 150 },
+    ],
+    wires: [
+      ['servo1:GND', 'uno1:GND.1', BLACK, [[115.5, -150]]],
+      ['servo1:V+', 'uno1:5V', RED, [[330, -140.5], [330, 300], [160, 300]]],
+      ['servo1:PWM', 'uno1:9', ORANGE, [[163, -131]]],
+      ['servo2:GND', 'uno1:GND.1', BLACK, [[340, 0], [340, -150], [115.5, -150]]],
+      ['servo2:V+', 'uno1:5V', RED, [[330, 9.5], [330, 300], [160, 300]]],
+      ['servo2:PWM', 'uno1:10', ORANGE, [[350, 19], [350, -10], [153.5, -10]]],
+      ['joystick1:VCC', 'uno1:5V', RED, [[363, 300], [160, 300]]],
+      ['joystick1:GND', 'uno1:GND.3', BLACK, [[401.4, 290], [179, 290]]],
+      ['joystick1:VERT', 'uno1:A0', GREEN, [[372.6, 280], [208, 280]]],
+      ['joystick1:HORZ', 'uno1:A1', BLUE, [[382.2, 270], [217.5, 270]]],
+      ['joystick1:SEL', 'uno1:2', PURPLE, [[391.8, 140], [300, 140], [300, -30], [236.5, -30]]],
+    ],
+  },
+  (() => {
+    // Full breadboard at (0, 0) with the Uno below it, digital header facing the board.
+    const h = (n: string) => hole(0, 0, n);
+    const ux = -52.7, uy = 215;
+    const u = (pin: string) => unoPin(ux, uy, pin);
+    const pots = [27, 37, 47]; // GND column of each knob: red, green, blue
+    const analog = ['A2', 'A1', 'A0'];
+    return {
+      name: 'RGB color mixer',
+      description: 'Three knobs set the red, green and blue brightness of an RGB LED.',
+      code: `// RGB color mixer: each knob sets one color's brightness, 0..255.
+// An RGB LED is three LEDs (red, green, blue) in one case sharing a common
+// pin. Mixing them makes other colors: red + green = yellow, all = white.
+const int RED_PIN = 11;    // PWM pins, each through its own resistor
+const int GREEN_PIN = 10;
+const int BLUE_PIN = 9;
+
+const int RED_KNOB = A2;   // left knob
+const int GREEN_KNOB = A1; // middle knob
+const int BLUE_KNOB = A0;  // right knob
+
+void setup() {
+  pinMode(RED_PIN, OUTPUT);
+  pinMode(GREEN_PIN, OUTPUT);
+  pinMode(BLUE_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  int r = analogRead(RED_KNOB) / 4;   // 0..1023 -> 0..255
+  int g = analogRead(GREEN_KNOB) / 4;
+  int b = analogRead(BLUE_KNOB) / 4;
+  analogWrite(RED_PIN, r);
+  analogWrite(GREEN_PIN, g);
+  analogWrite(BLUE_PIN, b);
+
+  static unsigned long lastPrint = 0;
+  if (millis() - lastPrint > 500) {
+    lastPrint = millis();
+    Serial.print("R ");
+    Serial.print(r);
+    Serial.print("  G ");
+    Serial.print(g);
+    Serial.print("  B ");
+    Serial.println(b);
+  }
+  delay(20);
+}
+`,
+      parts: [
+        { id: 'uno1', type: 'arduino-uno', x: ux, y: uy },
+        { id: 'breadboard1', type: 'breadboard-full', x: 0, y: 0 },
+        { id: 'rgb1', type: 'rgb-led', on: ['R', 'breadboard1', 'a8'] }, // COM b9, G a10, B a11
+        { id: 'r1', type: 'resistor', rotate: 90, props: { value: 220 }, on: ['1', 'breadboard1', 'b8'] },
+        { id: 'r2', type: 'resistor', rotate: 90, props: { value: 220 }, on: ['1', 'breadboard1', 'b10'] },
+        { id: 'r3', type: 'resistor', rotate: 90, props: { value: 220 }, on: ['1', 'breadboard1', 'e11'] },
+        ...pots.map((c, i) => ({ id: `pot${i + 1}`, type: 'potentiometer', on: ['GND', 'breadboard1', `a${c}`] as [string, string, string] })),
+      ],
+      wires: [
+        ['breadboard1:e9', 'breadboard1:bn.9', BLACK],
+        ['breadboard1:j8', 'uno1:11', RED, lane(h('j8'), u('11'), 200)],
+        ['breadboard1:j10', 'uno1:10', GREEN],
+        ['breadboard1:j11', 'uno1:9', BLUE],
+        ['uno1:GND.1', 'breadboard1:bn.7', BLACK, [[u('GND.1')[0], 196], [h('bn.7')[0], 196]]],
+        ['uno1:5V', 'breadboard1:bp.1', RED, [[u('5V')[0], 430], [ux - 20, 430], [ux - 20, h('bp.1')[1]]]],
+        ...pots.flatMap((c, i): Wire[] => [
+          [`breadboard1:e${c}`, `breadboard1:bn.${c}`, BLACK],
+          [`breadboard1:e${c + 2}`, `breadboard1:bp.${c + 2}`, RED],
+          [`breadboard1:e${c + 1}`, `uno1:${analog[i]}`, [RED, GREEN, BLUE][i], lane(h(`e${c + 1}`), u(analog[i]), 445 + 10 * i)],
+        ]),
+      ],
+    };
+  })(),
+  (() => {
+    const h = (n: string) => hole(0, 0, n);
+    const ux = -110.4, uy = 215;
+    const u = (pin: string) => unoPin(ux, uy, pin);
+    const resCols = [3, 4, 5, 6, 8, 9, 10, 11, 12, 13]; // pins 11..2; the gap at 7 matches the Uno's header gap
+    const barCol = (k: number) => 28 - k; // anode/cathode column of resistor k's segment
+    return {
+      name: 'LED bar graph level',
+      description: 'Turn the knob to light more or fewer of the bar graph\'s ten bars.',
+      code: `// Bar graph level meter: the knob chooses how many of the 10 bars are lit.
+// The bar graph is ten separate LEDs in one case. Each has its own anode
+// (through a 220 ohm resistor to a pin) and cathode (to GND).
+const int FIRST_PIN = 2;   // bar 1 (left) is on pin 2, bar 10 (right) on pin 11
+const int BARS = 10;
+const int KNOB = A0;
+
+void setup() {
+  for (int i = 0; i < BARS; i++) pinMode(FIRST_PIN + i, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  int value = analogRead(KNOB);                  // 0..1023
+  int lit = (long)value * (BARS + 1) / 1024;     // 0..10 bars
+  for (int i = 0; i < BARS; i++) {
+    digitalWrite(FIRST_PIN + i, i < lit ? HIGH : LOW);
+  }
+
+  static int lastLit = -1;
+  if (lit != lastLit) {
+    lastLit = lit;
+    Serial.print(lit);
+    Serial.println(" bars lit");
+  }
+  delay(20);
+}
+`,
+      parts: [
+        { id: 'uno1', type: 'arduino-uno', x: ux, y: uy },
+        { id: 'breadboard1', type: 'breadboard-full', x: 0, y: 0 },
+        ...gapResistors('r', 'breadboard1', resCols, 220),
+        { id: 'bar1', type: 'led-bar-graph', rotate: 90, props: { color: 'GYR' }, on: ['A1', 'breadboard1', 'e28'] },
+        { id: 'pot1', type: 'potentiometer', on: ['GND', 'breadboard1', 'a43'] },
+      ],
+      wires: [
+        ...resCols.flatMap((c, k): Wire[] => [
+          // Uno pin -> bottom of the resistor
+          [`uno1:${11 - k}`, `breadboard1:j${c}`, [YELLOW, GREEN][k % 2], lane(u(String(11 - k)), h(`j${c}`), 200)],
+          // top of the resistor -> the bar's anode, in arcs above the board
+          [`breadboard1:a${c}`, `breadboard1:a${barCol(k)}`, [YELLOW, GREEN][k % 2], lane(h(`a${c}`), h(`a${barCol(k)}`), -12 - 8 * (9 - k))],
+          // the bar's cathode -> GND rail (column 24 has no rail hole: jump to 23's strip instead)
+          barCol(k) === 24 ? ['breadboard1:i24', 'breadboard1:i23', BLACK] : [`breadboard1:j${barCol(k)}`, `breadboard1:bn.${barCol(k)}`, BLACK],
+        ]),
+        ['uno1:GND.1', 'breadboard1:bn.1', BLACK, [[u('GND.1')[0], 195], [h('bn.1')[0], 195]]],
+        ['uno1:5V', 'breadboard1:bp.1', RED, [[u('5V')[0], 430], [ux - 20, 430], [ux - 20, h('bp.1')[1]]]],
+        ['breadboard1:e43', 'breadboard1:bn.43', BLACK],
+        ['breadboard1:e45', 'breadboard1:bp.45', RED],
+        ['breadboard1:e44', 'uno1:A0', BLUE, lane(h('e44'), u('A0'), 445)],
+      ],
+    };
+  })(),
+  (() => {
+    const h = (n: string) => hole(0, 0, n);
+    const ux = -87.7, uy = 215;
+    const u = (pin: string) => unoPin(ux, uy, pin);
+    // segment -> [resistor column, Uno pin]; the display sits above columns 9-13
+    const seg: [string, number, string][] = [['F', 7, '10'], ['G', 8, '9'], ['E', 9, '8'], ['D', 10, '7'], ['C', 12, '5'], ['B', 14, '3'], ['A', 15, '2']];
+    const topCol: Record<string, number> = { G: 9, F: 10, A: 12, B: 13 }; // columns above which the top-row pins sit
+    const top = (pin: string, col: number, y: number) => lane(h(`a${topCol[pin]}`), h(`a${col}`), y);
+    return {
+      name: '7-segment counter',
+      description: 'Each press of the button counts up one on a 7-segment display, from 0 to 9 and round again.',
+      code: `// 7-segment counter: press the button to count 0, 1, 2 ... 9, 0 ...
+// The display is seven LED bars (segments A-G) sharing a common cathode
+// (the COM pins, to GND). Light the right segments to draw a digit.
+//
+//      A
+//    F   B
+//      G
+//    E   C
+//      D
+const int SEGMENT_PINS[7] = {2, 3, 5, 7, 8, 10, 9};  // pins for A, B, C, D, E, F, G
+const int BUTTON_PIN = 12;                           // to GND when pressed
+
+// Which segments (bit 0 = A ... bit 6 = G) make each digit
+const byte DIGITS[10] = {
+  0b0111111, // 0
+  0b0000110, // 1
+  0b1011011, // 2
+  0b1001111, // 3
+  0b1100110, // 4
+  0b1101101, // 5
+  0b1111101, // 6
+  0b0000111, // 7
+  0b1111111, // 8
+  0b1101111, // 9
+};
+
+int count = 0;
+
+void show(int digit) {
+  for (int s = 0; s < 7; s++) {
+    digitalWrite(SEGMENT_PINS[s], bitRead(DIGITS[digit], s));
+  }
+}
+
+void setup() {
+  for (int s = 0; s < 7; s++) pinMode(SEGMENT_PINS[s], OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  Serial.begin(9600);
+  show(count);
+}
+
+void loop() {
+  static bool wasPressed = false;
+  bool pressed = digitalRead(BUTTON_PIN) == LOW;
+  if (pressed && !wasPressed) {   // count once per press, not while held
+    count = (count + 1) % 10;
+    show(count);
+    Serial.print("count ");
+    Serial.println(count);
+  }
+  wasPressed = pressed;
+  delay(10);                      // also debounces the button
+}
+`,
+      parts: [
+        { id: 'uno1', type: 'arduino-uno', x: ux, y: uy },
+        { id: 'breadboard1', type: 'breadboard-half', x: 0, y: 0 },
+        { id: 'sevseg1', type: '7segment', props: { color: 'red', common: 'cathode' }, pinAt: ['E', h('a9')[0], -22] },
+        ...gapResistors('r', 'breadboard1', seg.map((s) => s[1]), 220),
+        { id: 'btn1', type: 'pushbutton', rotate: 90, props: { color: 'green' }, on: ['1.l', 'breadboard1', 'a4'] },
+      ],
+      wires: [
+        ...seg.map(([name, col, pin], i): Wire => [`uno1:${pin}`, `breadboard1:j${col}`, [YELLOW, GREEN][i % 2], lane(u(pin), h(`j${col}`), 200)]),
+        ['sevseg1:E', 'breadboard1:a9', ORANGE],
+        ['sevseg1:D', 'breadboard1:a10', ORANGE],
+        ['sevseg1:C', 'breadboard1:a12', ORANGE],
+        ['sevseg1:COM.1', 'breadboard1:tn.11', BLACK],
+        ['sevseg1:G', 'breadboard1:a8', ORANGE, top('G', 8, -98)],
+        ['sevseg1:F', 'breadboard1:a7', ORANGE, top('F', 7, -106)],
+        ['sevseg1:B', 'breadboard1:a14', ORANGE, top('B', 14, -98)],
+        ['sevseg1:A', 'breadboard1:a15', ORANGE, top('A', 15, -106)],
+        ['uno1:12', 'breadboard1:j4', BLUE],
+        ['breadboard1:j2', 'breadboard1:bn.2', BLACK],
+        ['uno1:GND.1', 'breadboard1:bn.3', BLACK],
+        ['breadboard1:bn.1', 'breadboard1:tn.1', BLACK, [[-8, h('bn.1')[1]], [-8, h('tn.1')[1]]]],
+      ],
+    };
+  })(),
+  (() => {
+    const h = (n: string) => hole(0, 0, n);
+    const ux = 62.2, uy = 262;
+    const u = (pin: string) => unoPin(ux, uy, pin);
+    // Display pins: the bottom row drops straight into columns 22-27; the top row loops round the display.
+    // [display pin, breadboard column, Uno pin, resistor?, lane rank below the board]
+    const nets: [string, number, string, boolean, number][] = [
+      ['F', 12, '13', true, 8], ['A', 13, '12', true, 7], ['DIG1', 14, '11', false, 6],
+      ['E', 22, '10', true, 5], ['D', 23, '9', true, 4], ['DP', 24, '8', true, 3], ['C', 25, '7', true, 2], ['G', 26, '6', true, 1], ['DIG4', 27, '5', false, 0],
+      ['B', 36, '4', true, 0], ['DIG3', 37, '3', false, 1], ['DIG2', 38, '2', false, 2],
+    ];
+    const pinX = (offset: number) => h('a22')[0] + 9.6 * offset; // x of the display's pin column `offset`
+    const loops: [string, number, number, number][] = [ // [pin, its column offset, target column, arc height]
+      ['DIG1', 0, 14, -102], ['A', 1, 13, -110], ['F', 2, 12, -118],
+      ['B', 5, 36, -102], ['DIG3', 4, 37, -110], ['DIG2', 3, 38, -118],
+    ];
+    const resistorCols = nets.filter((n) => n[3]).map((n) => n[1]);
+    return {
+      name: '4-digit stopwatch',
+      description: 'A 4-digit 7-segment display counts seconds and tenths, lighting one digit at a time (multiplexing).',
+      code: `// 4-digit stopwatch: shows seconds and tenths, 000.0 to 999.9.
+// All four digits share the segment pins A-G and DP, and each digit has its
+// own common cathode pin (DIG1-DIG4). Only one digit is lit at a time: set
+// the segments for that digit, pull its DIG pin LOW, wait a moment, move on.
+// Done fast enough, the eye sees all four at once. This is multiplexing.
+//
+//      A
+//    F   B
+//      G
+//    E   C
+//      D   DP
+const int SEGMENT_PINS[8] = {12, 4, 7, 9, 10, 13, 6, 8}; // A, B, C, D, E, F, G, DP
+const int DIGIT_PINS[4] = {11, 2, 3, 5};                 // DIG1 (left) .. DIG4 (right)
+
+const byte DIGITS[10] = {  // bit 0 = A ... bit 6 = G
+  0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110,
+  0b1101101, 0b1111101, 0b0000111, 0b1111111, 0b1101111,
+};
+
+void setup() {
+  for (int s = 0; s < 8; s++) pinMode(SEGMENT_PINS[s], OUTPUT);
+  for (int d = 0; d < 4; d++) {
+    pinMode(DIGIT_PINS[d], OUTPUT);
+    digitalWrite(DIGIT_PINS[d], HIGH);   // HIGH = digit off (common cathode)
+  }
+}
+
+// Light one digit for a few milliseconds
+void showDigit(int position, int value, bool point) {
+  byte segments = DIGITS[value];
+  for (int s = 0; s < 7; s++) digitalWrite(SEGMENT_PINS[s], bitRead(segments, s));
+  digitalWrite(SEGMENT_PINS[7], point);
+  digitalWrite(DIGIT_PINS[position], LOW);   // on
+  delay(3);
+  digitalWrite(DIGIT_PINS[position], HIGH);  // off again before the segments change
+}
+
+void loop() {
+  unsigned long tenths = (millis() / 100) % 10000;   // 0..9999 = 000.0..999.9 s
+  showDigit(0, tenths / 1000, false);
+  showDigit(1, tenths / 100 % 10, false);
+  showDigit(2, tenths / 10 % 10, true);    // decimal point after the seconds
+  showDigit(3, tenths % 10, false);
+}
+`,
+      parts: [
+        { id: 'uno1', type: 'arduino-uno', x: ux, y: uy },
+        { id: 'breadboard1', type: 'breadboard-full', x: 0, y: 0 },
+        { id: 'sevseg1', type: '7segment-4', props: { color: 'red', common: 'cathode' }, pinAt: ['E', pinX(0), -22] },
+        ...gapResistors('r', 'breadboard1', resistorCols, 220),
+      ],
+      wires: [
+        // bottom row of the display straight down into the board
+        ...['E', 'D', 'DP', 'C', 'G', 'DIG4'].map((pin, i): Wire => [`sevseg1:${pin}`, `breadboard1:a${22 + i}`, ORANGE]),
+        // top row round the sides of the display
+        ...loops.map(([pin, offset, col, y]): Wire => [`sevseg1:${pin}`, `breadboard1:a${col}`, ORANGE, lane([pinX(offset), 0], h(`a${col}`), y)]),
+        // digit pins have no resistor: a jumper carries them across the gap
+        ...nets.filter((n) => !n[3]).map(([, col]): Wire => [`breadboard1:e${col}`, `breadboard1:f${col}`, PURPLE]),
+        // bottom half of each column to its Uno pin
+        ...nets.map(([pin, col, uno, , rank]): Wire =>
+          [`breadboard1:j${col}`, `uno1:${uno}`, pin.startsWith('DIG') ? PURPLE : [YELLOW, GREEN][col % 2], lane(h(`j${col}`), u(uno), 192 + 7 * rank)]),
+      ],
+    };
+  })(),
+);

@@ -164,7 +164,7 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
    **⟲ Reset Simulation** restarts the sketch from the beginning, like pressing the board's reset button. The circuit is locked while the simulation runs; stop it to edit again.
 6. **Save.** **Save** (Ctrl+S) stores the project on the server, in the `/data` volume, and **Open** lists saved projects. **File ▾** downloads or imports projects as JSON, and also exports the sketch or the compiled `.hex`. The current project is also autosaved in the browser.
 
-**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino), Relays & power supply, DC motor (TA6586), Stepper motor (A4988), Shift register (74HC595), 555 blinker (no Arduino), RGB LED strip (WS2812), Matrix keypad, IR remote, RFID reader (RC522), OLED display (SSD1306), Buck & boost converters (no Arduino) and Oscilloscope & voltmeter.
+**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino), Relays & power supply, DC motor (TA6586), Stepper motor (A4988), Shift register (74HC595), 555 blinker (no Arduino), RGB LED strip (WS2812), Matrix keypad, IR remote, RFID reader (RC522), OLED display (SSD1306), Buck & boost converters (no Arduino), Oscilloscope & voltmeter, Joystick pan & tilt (two servos), RGB color mixer (three knobs), LED bar graph level, 7-segment counter and 4-digit stopwatch (a multiplexed display).
 
 These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel, IRremote and Adafruit SSD1306 (with Adafruit GFX and BusIO). Install others from **Libraries**. Libraries installed from **Libraries** are kept in the `libraries` volume, so they survive rebuilds. When an update brings new pre-installed libraries, the server copies them into that volume at startup; it never replaces a library you installed yourself.
 
@@ -184,7 +184,7 @@ These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC52
 | Output | LED (7 colors), RGB LED (common anode/cathode), LED bar graph, WS2812 RGB LED strip (NeoPixel, 1–144 LEDs), piezo buzzer (passive/active) |
 | Input | Pushbutton (2 sizes), slide switch, 8× DIP switch, potentiometer, slide potentiometer, analog joystick, 4×4 / 4×3 matrix keypad, IR remote control (NEC; every IR receiver in the circuit picks it up, no wiring) |
 | Sensors | Photoresistor (LDR) module, bare photoresistor, NTC temperature module, HC-SR04 ultrasonic, PIR motion, tilt switch, IR receiver (38 kHz), MFRC522 RFID reader with a MIFARE Classic 1K card and key fob (SPI; read and write) |
-| Displays | 16×2 LCD (HD44780, parallel 4/8-bit), 7-segment digit, 0.96" 128×64 OLED (SSD1306 over I²C at 0x3C or 0x3D; white, blue or yellow/blue panel) |
+| Displays | 16×2 LCD (HD44780, parallel 4/8-bit), 7-segment digit, 4-digit 7-segment display (multiplexed, with a colon), 0.96" 128×64 OLED (SSD1306 over I²C at 0x3C or 0x3D; white, blue or yellow/blue panel) |
 
 Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard, capacitors, diodes, transistors, batteries, relays, power supply, bare photoresistor, DC motor, DIP chips, A4988, WS2812 strip, RFID reader and OLED module are custom elements.
 
