@@ -6,6 +6,8 @@ export interface InspectorHooks {
   propChanged(partId: string, prop: PropDef): void;
   action(partId: string, key: string): void;
   isRunning(): boolean;
+  /** Show a short notice to the user. */
+  notify(text: string): void;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -65,6 +67,7 @@ export class Inspector {
       <div class="actions">
         <button data-act="rotate" ${running ? 'disabled' : ''} title="Rotate (R)">⟳ Rotate</button>
         <button data-act="duplicate" ${running ? 'disabled' : ''} title="Duplicate (Ctrl+D)">⧉ Duplicate</button>
+        ${part.type.startsWith('breadboard') ? `<button data-act="unsnap" ${running || !this.editor.isSnapped(part.id) ? 'disabled' : ''} title="${this.editor.isSnapped(part.id) ? 'Separate this breadboard from the breadboards it is snapped to, keeping its parts and wires' : 'Not snapped to another breadboard'}">⇹ Un-snap</button>` : ''}
         <button data-act="delete" class="danger" ${running ? 'disabled' : ''} title="Delete (Del)">Delete</button>
       </div>`;
     const props = root.querySelector('.props')!;
@@ -163,5 +166,18 @@ export class Inspector {
     root.querySelector<HTMLButtonElement>('[data-act=rotate]')!.onclick = () => this.editor.rotateSelection();
     root.querySelector<HTMLButtonElement>('[data-act=duplicate]')!.onclick = () => this.editor.duplicateSelection();
     root.querySelector<HTMLButtonElement>('[data-act=delete]')!.onclick = () => this.editor.deleteSelection();
+    const unsnap = root.querySelector<HTMLButtonElement>('[data-act=unsnap]');
+    if (unsnap) {
+      unsnap.onclick = () => {
+        const left = this.editor.unsnapBreadboard(part.id);
+        if (left === null) return;
+        this.hooks.notify(
+          left.length
+            ? `Breadboard separated. ${left.join(', ')} ${left.length === 1 ? 'was' : 'were'} plugged into both breadboards and stayed with the other one.`
+            : 'Breadboard separated; its parts and wires came along.',
+        );
+        this.render(sel);
+      };
+    }
   }
 }

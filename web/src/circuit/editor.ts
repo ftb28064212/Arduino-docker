@@ -491,24 +491,26 @@ export class CircuitEditor {
   }
 
   /** Breadboards joined edge to edge with this one (directly or through others), itself included. */
+  /** Whether two breadboards are joined: flush along an edge they share. */
+  private boardsTouch(a: PartData, c: PartData) {
+    const p = this.partBounds(a);
+    const q = this.partBounds(c);
+    const tol = 0.5;
+    const xOverlap = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
+    const yOverlap = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
+    const flushY = Math.abs(p.y + p.h - q.y) < tol || Math.abs(q.y + q.h - p.y) < tol;
+    const flushX = Math.abs(p.x + p.w - q.x) < tol || Math.abs(q.x + q.w - p.x) < tol;
+    return (flushY && xOverlap >= PITCH) || (flushX && yOverlap >= PITCH);
+  }
+
   private joinedBoards(id: string): string[] {
     const boards = this.parts.filter(isBreadboard);
-    const touching = (a: PartData, c: PartData) => {
-      const p = this.partBounds(a);
-      const q = this.partBounds(c);
-      const tol = 0.5;
-      const xOverlap = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
-      const yOverlap = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
-      const flushY = Math.abs(p.y + p.h - q.y) < tol || Math.abs(q.y + q.h - p.y) < tol;
-      const flushX = Math.abs(p.x + p.w - q.x) < tol || Math.abs(q.x + q.w - p.x) < tol;
-      return (flushY && xOverlap >= PITCH) || (flushX && yOverlap >= PITCH);
-    };
     const seen = new Set([id]);
     const queue = [this.getPart(id)!];
     while (queue.length) {
       const cur = queue.pop()!;
       for (const other of boards) {
-        if (!seen.has(other.id) && touching(cur, other)) {
+        if (!seen.has(other.id) && this.boardsTouch(cur, other)) {
           seen.add(other.id);
           queue.push(other);
         }
@@ -516,6 +518,74 @@ export class CircuitEditor {
     }
     return [...seen];
   }
+
+  /** Whether a breadboard is snapped to at least one other breadboard. */
+  isSnapped(id: string): boolean {
+    const part = this.getPart(id);
+    return !!part && isBreadboard(part) && this.parts.some((o) => o !== part && isBreadboard(o) && this.boardsTouch(part, o));
+  }
+
+  /**
+   * Separate a breadboard from the breadboards it is snapped to: it moves the shortest
+   * distance (in whole holes) that leaves a gap of at least one hole to every other
+   * breadboard, taking the parts plugged into it along. Wires stay connected.
+   * Returns the ids of parts that were plugged into this and another breadboard too
+   * (they stay with the other breadboard), or null if nothing was done.
+   */
+  unsnapBreadboard(id: string): string[] | null {
+    const part = this.getPart(id);
+    if (this.running || !part || !this.isSnapped(id)) return null;
+    const b = this.partBounds(part);
+    const others = this.parts.filter((o) => o !== part && isBreadboard(o)).map((o) => this.partBounds(o));
+    const clear = (dx: number, dy: number) => {
+      const x = b.x + dx, y = b.y + dy, gap = PITCH - 0.5;
+      return others.every(
+        (o) => x + b.w + gap <= o.x || o.x + o.w + gap <= x || y + b.h + gap <= o.y || o.y + o.h + gap <= y,
+      );
+    };
+    let move: [number, number] | null = null;
+    for (let steps = 1; steps <= 400 && !move; steps++) {
+      const d = steps * PITCH;
+      move = ([[0, d], [0, -d], [d, 0], [-d, 0]] as [number, number][]).find(([dx, dy]) => clear(dx, dy)) ?? null;
+    }
+    if (!move) return null;
+
+    // Parts plugged into this breadboard; those also plugged into another breadboard stay behind
+    const pairs = findPluggedPins(this.parts, this.pinsOf);
+    const boardsOf = new Map<string, Set<string>>();
+    for (const [a, c] of pairs) {
+      const pa = a.slice(0, a.indexOf(':'));
+      const pc = c.slice(0, c.indexOf(':'));
+      for (const [x, y] of [[pa, pc], [pc, pa]]) {
+        if (isBreadboard(this.getPart(y)!) && !isBreadboard(this.getPart(x)!)) {
+          if (!boardsOf.has(x)) boardsOf.set(x, new Set());
+          boardsOf.get(x)!.add(y);
+        }
+      }
+    }
+    const carried = new Set([id]);
+    const left: string[] = [];
+    for (const pid of this.attachedTo(id)) {
+      if ([...(boardsOf.get(pid) ?? [])].some((bid) => bid !== id)) left.push(pid);
+      else carried.add(pid);
+    }
+
+    this.checkpoint();
+    const [dx, dy] = move;
+    for (const pid of carried) {
+      const p = this.getPart(pid)!;
+      p.x += dx;
+      p.y += dy;
+      this.updateView(p);
+    }
+    // Bend points of wires between carried parts move along; other wires simply stretch
+    for (const w of this.wires) {
+      if (carried.has(w.from.part) && carried.has(w.to.part)) w.points = w.points.map(([x, y]) => [x + dx, y + dy]);
+    }
+    this.afterChange();
+    return left;
+  }
+
 
   /** Parts plugged into a container part (they move along with it). */
   private attachedTo(containerId: string): string[] {
@@ -952,6 +1022,8 @@ export class CircuitEditor {
         }
         for (const id of d.orig.keys()) this.updateView(this.getPart(id)!);
         this.afterChange();
+        // A breadboard may have snapped on or come off: refresh the inspector (Un-snap button)
+        if (isBreadboard(primary)) this.events.select(this.selection);
       } else if (d?.kind === 'wire-point') {
         if (d.moved) this.afterChange();
         else this.undoStack.pop();

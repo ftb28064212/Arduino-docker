@@ -50,6 +50,7 @@ const inspector = new Inspector($('#inspector'), editor, {
   },
   action: (id, key) => sim?.action(id, key),
   isRunning: () => !!sim,
+  notify: (text) => flash(text),
 });
 
 const code = new CodeEditor($('#code-editor'), EMPTY_SKETCH, () => {
@@ -463,7 +464,7 @@ function flash(text: string) {
   el.className = 'flash';
   el.textContent = text;
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1800);
+  setTimeout(() => el.remove(), Math.max(1800, text.length * 55));
 }
 
 // ------------------------------------------------------------------ boot
