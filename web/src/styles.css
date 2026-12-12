@@ -55,6 +55,8 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 .toolbar button.toggle.active { background: #3d5262; }
 .toolbar button.reset { background: #2f6f9f; border-color: #2f6f9f; color: #fff; }
 .toolbar button.reset:hover:not(:disabled) { background: #3a82b8; border-color: #3a82b8; }
+/* Darker while the mouse button is held down, so a click visibly registers */
+.toolbar button.reset:active:not(:disabled) { background: #24587f; border-color: #24587f; }
 .toolbar button.reset:disabled { background: #2c3b47; border-color: #3b4c59; color: #9fb0bd; opacity: 1; }
 .settings-menu .menu-list { left: auto; right: 0; min-width: 300px; }
 .setting {
@@ -318,6 +320,7 @@ dialog::backdrop { background: rgba(15,22,28,.45); }
 [data-theme='dark'] .toolbar button.toggle.active { background: #3f5463; }
 [data-theme='dark'] .toolbar button.reset { background: #2f6f9f; border-color: #2f6f9f; color: #fff; }
 [data-theme='dark'] .toolbar button.reset:hover:not(:disabled) { background: #3a82b8; border-color: #3a82b8; }
+[data-theme='dark'] .toolbar button.reset:active:not(:disabled) { background: #24587f; border-color: #24587f; }
 [data-theme='dark'] .toolbar button.reset:disabled { background: #2f3a44; border-color: #42515d; color: #9fb0bd; }
 [data-theme='dark'] .setting:hover { background: #3d4a52; }
 [data-theme='dark'] .setting input[type=checkbox] { background: #5d6874; }
