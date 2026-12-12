@@ -1280,22 +1280,27 @@ void loop() {
   })(),
   (() => {
     const h = (n: string) => hole(0, 0, n);
-    const ux = -110.4, uy = 215;
-    const u = (pin: string) => unoPin(ux, uy, pin);
-    const resCols = [3, 4, 5, 6, 8, 9, 10, 11, 12, 13]; // pins 11..2; the gap at 7 matches the Uno's header gap
-    const barCol = (k: number) => 28 - k; // anode/cathode column of resistor k's segment
+    // The Uno sits above the board, turned round (180°) so its digital header faces the resistors.
+    const ux = -3.9, uy = -238;
+    const u = (pin: string): XY => [ux + 274 - UNO_PIN[pin][0], uy + 202 - UNO_PIN[pin][1]];
+    const unoTop = (pin: string): XY => [ux + 274 - ({ '5V': 160, 'GND.2': 169.5, A0: 208 } as Record<string, number>)[pin], uy + 10.5];
+    const resCols = [3, 4, 5, 6, 7, 8, 10, 11, 12, 13]; // under pins 2..11 (the gap at 9 matches the header's gap)
+    const barCol = (k: number) => 28 - k; // column of the bar driven through resistor k
+    const pot = { x: 300, y: -235 }; // turned round too, so its pins face up: VCC, SIG, GND from the left
+    const potPin = (name: string): XY => [pot.x + 76 - ({ GND: 29, SIG: 39, VCC: 49 } as Record<string, number>)[name], pot.y + 7.5];
     return {
       name: 'LED bar graph level',
       description: 'Turn the knob to light more or fewer of the bar graph\'s ten bars.',
       code: `// Bar graph level meter: the knob chooses how many of the 10 bars are lit.
 // The bar graph is ten separate LEDs in one case. Each has its own anode
 // (through a 220 ohm resistor to a pin) and cathode (to GND).
-const int FIRST_PIN = 2;   // bar 1 (left) is on pin 2, bar 10 (right) on pin 11
+// Bar 1 (green, on the left) is on pin 11, bar 2 on pin 10 ... bar 10 (red) on pin 2.
+const int FIRST_PIN = 11;
 const int BARS = 10;
 const int KNOB = A0;
 
 void setup() {
-  for (int i = 0; i < BARS; i++) pinMode(FIRST_PIN + i, OUTPUT);
+  for (int i = 0; i < BARS; i++) pinMode(FIRST_PIN - i, OUTPUT);
   Serial.begin(9600);
 }
 
@@ -1303,7 +1308,7 @@ void loop() {
   int value = analogRead(KNOB);                  // 0..1023
   int lit = (long)value * (BARS + 1) / 1024;     // 0..10 bars
   for (int i = 0; i < BARS; i++) {
-    digitalWrite(FIRST_PIN + i, i < lit ? HIGH : LOW);
+    digitalWrite(FIRST_PIN - i, i < lit ? HIGH : LOW);
   }
 
   static int lastLit = -1;
@@ -1316,26 +1321,26 @@ void loop() {
 }
 `,
       parts: [
-        { id: 'uno1', type: 'arduino-uno', x: ux, y: uy },
+        { id: 'uno1', type: 'arduino-uno', x: ux, y: uy, rotate: 180 },
         { id: 'breadboard1', type: 'breadboard-full', x: 0, y: 0 },
         ...gapResistors('r', 'breadboard1', resCols, 220),
-        { id: 'bar1', type: 'led-bar-graph', rotate: 90, props: { color: 'GYR' }, on: ['A1', 'breadboard1', 'e28'] },
-        { id: 'pot1', type: 'potentiometer', on: ['GND', 'breadboard1', 'a43'] },
+        // turned to 270°: bar 1 (green) on the left, anodes in row f, cathodes in row e
+        { id: 'bar1', type: 'led-bar-graph', rotate: 270, props: { color: 'GYR' }, on: ['A1', 'breadboard1', 'f19'] },
+        { id: 'pot1', type: 'potentiometer', x: pot.x, y: pot.y, rotate: 180 },
       ],
       wires: [
         ...resCols.flatMap((c, k): Wire[] => [
-          // Uno pin -> bottom of the resistor
-          [`uno1:${11 - k}`, `breadboard1:j${c}`, [YELLOW, GREEN][k % 2], lane(u(String(11 - k)), h(`j${c}`), 200)],
-          // top of the resistor -> the bar's anode, in arcs above the board
-          [`breadboard1:a${c}`, `breadboard1:a${barCol(k)}`, [YELLOW, GREEN][k % 2], lane(h(`a${c}`), h(`a${barCol(k)}`), -12 - 8 * (9 - k))],
+          // Uno pin -> top of the resistor
+          [`uno1:${2 + k}`, `breadboard1:a${c}`, [YELLOW, GREEN][k % 2], lane(u(String(2 + k)), h(`a${c}`), -25)],
+          // bottom of the resistor -> the bar's anode, in arcs below the board
+          [`breadboard1:j${c}`, `breadboard1:j${barCol(k)}`, [YELLOW, GREEN][k % 2], lane(h(`j${c}`), h(`j${barCol(k)}`), 195 + 8 * (9 - k))],
           // the bar's cathode -> GND rail (column 24 has no rail hole: jump to 23's strip instead)
-          barCol(k) === 24 ? ['breadboard1:i24', 'breadboard1:i23', BLACK] : [`breadboard1:j${barCol(k)}`, `breadboard1:bn.${barCol(k)}`, BLACK],
+          barCol(k) === 24 ? ['breadboard1:b24', 'breadboard1:b23', BLACK] : [`breadboard1:a${barCol(k)}`, `breadboard1:tn.${barCol(k)}`, BLACK],
         ]),
-        ['uno1:GND.1', 'breadboard1:bn.1', BLACK, [[u('GND.1')[0], 195], [h('bn.1')[0], 195]]],
-        ['uno1:5V', 'breadboard1:bp.1', RED, [[u('5V')[0], 430], [ux - 20, 430], [ux - 20, h('bp.1')[1]]]],
-        ['breadboard1:e43', 'breadboard1:bn.43', BLACK],
-        ['breadboard1:e45', 'breadboard1:bp.45', RED],
-        ['breadboard1:e44', 'uno1:A0', BLUE, lane(h('e44'), u('A0'), 445)],
+        ['uno1:GND.1', 'breadboard1:tn.16', BLACK, lane(u('GND.1'), h('tn.16'), -25)],
+        ['pot1:VCC', 'uno1:5V', RED, lane(potPin('VCC'), unoTop('5V'), -250)],
+        ['pot1:SIG', 'uno1:A0', BLUE, lane(potPin('SIG'), unoTop('A0'), -258)],
+        ['pot1:GND', 'breadboard1:tn.40', BLACK, [[potPin('GND')[0], -240], [h('tn.40')[0], -240]]],
       ],
     };
   })(),
