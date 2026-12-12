@@ -94,10 +94,23 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 }
 .menu-list button:hover { background: #eef6f6 !important; }
 .menu-list small { display: block; color: var(--muted); font-size: 12px; }
-#examples-menu { width: min(660px, calc(100vw - 40px)); max-height: calc(100vh - 70px); overflow-y: auto; }
-.menu.open #examples-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+#examples-menu { width: min(780px, calc(100vw - 40px)); height: min(800px, calc(100vh - 60px)); padding: 0; overflow: hidden; }
+.menu.open #examples-menu { display: flex; }
+.ex-groups { flex: 0 0 215px; overflow-y: auto; padding: 4px; border-right: 1px solid var(--border); }
+.ex-groups h4 {
+  margin: 8px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+}
+.ex-groups h4:first-child { margin-top: 6px; }
+.toolbar .ex-groups button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 10px; white-space: nowrap; }
+.toolbar .ex-groups button small { display: inline; font-size: 11px; }
+.toolbar .ex-groups button::after { content: '›'; color: var(--muted); margin-left: -2px; }
+.toolbar .ex-groups button span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.ex-groups button.active { background: #e0f1f1 !important; color: var(--accent-dark); font-weight: 600; }
+.ex-panes { flex: 1; overflow-y: auto; padding: 4px; }
+.ex-list h3 { margin: 6px 10px 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
 @media (max-width: 760px) {
-  .menu.open #examples-menu { grid-template-columns: 1fr; }
+  .ex-groups { flex-basis: 160px; }
+  .toolbar .ex-groups button { white-space: normal; line-height: 1.25; }
 }
 
 /* ---------------------------------------------------------------- layout */
@@ -344,6 +357,7 @@ dialog::backdrop { background: rgba(15,22,28,.45); }
 [data-theme='dark'] .menu-list { background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
 [data-theme='dark'] .menu-list button { background: none; }
 [data-theme='dark'] .menu-list button:hover { background: #3d4a52 !important; }
+[data-theme='dark'] .ex-groups button.active { background: #2f4f52 !important; color: #8fdfe1; }
 
 [data-theme='dark'] .palette h3:hover { background: var(--raised); }
 [data-theme='dark'] .palette h3 .count { background: var(--raised); }

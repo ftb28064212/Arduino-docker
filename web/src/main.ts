@@ -9,7 +9,7 @@ import { meterContent } from './ui/meter';
 import { SerialMonitor } from './ui/serial';
 import { Simulation } from './sim/simulation';
 import { api } from './api';
-import { EMPTY_SKETCH, EXAMPLES } from './examples';
+import { EMPTY_SKETCH, EXAMPLE_GROUPS, EXAMPLES, type Example } from './examples';
 import type { ProjectData } from './types';
 import { lang, LANGUAGES, missing as missingText, setLanguage, t, translateDom } from './i18n';
 
@@ -356,26 +356,89 @@ setupMenus();
 editor.meterSource = (id) => meterContent(editor.getPart(id)!, editor.elementOf(id), sim);
 
 const examplesMenu = $('#examples-menu');
-for (const ex of EXAMPLES) {
-  const b = document.createElement('button');
-  b.innerHTML = `<strong></strong><small></small>`;
-  b.querySelector('strong')!.textContent = t(ex.name);
-  b.querySelector('small')!.textContent = t(ex.description);
-  b.onclick = async () => {
-    (document.activeElement as HTMLElement | null)?.blur();
-    if (sim) stopSimulation();
-    projectName = t(ex.name);
-    $<HTMLInputElement>('#project-name').value = projectName;
-    code.code = ex.code;
-    await editor.loadExample(ex);
-    editor.fit();
-    lastBuild = null;
-    code.showDiagnostics([]);
-    updateBoardLabel();
-    scheduleAutosave();
-  };
-  examplesMenu.appendChild(b);
+
+async function openExample(ex: Example) {
+  (document.activeElement as HTMLElement | null)?.blur();
+  if (sim) stopSimulation();
+  projectName = t(ex.name);
+  $<HTMLInputElement>('#project-name').value = projectName;
+  code.code = ex.code;
+  await editor.loadExample(ex);
+  editor.fit();
+  lastBuild = null;
+  code.showDiagnostics([]);
+  updateBoardLabel();
+  scheduleAutosave();
 }
+
+/**
+ * The Examples menu: components on the left (under section headings), and the examples for the
+ * component under the pointer (or focus) on the right.
+ */
+function buildExamplesMenu() {
+  const byName = new Map(EXAMPLES.map((ex) => [ex.name, ex]));
+  const groupList = document.createElement('div');
+  groupList.className = 'ex-groups';
+  groupList.setAttribute('role', 'tablist');
+  const panes = document.createElement('div');
+  panes.className = 'ex-panes';
+  const groupButtons: HTMLButtonElement[] = [];
+  const lists: HTMLElement[] = [];
+  let hoverTimer = 0;
+  const show = (i: number) => {
+    groupButtons.forEach((b, j) => {
+      b.classList.toggle('active', i === j);
+      b.setAttribute('aria-selected', String(i === j));
+    });
+    lists.forEach((l, j) => (l.hidden = i !== j));
+  };
+  EXAMPLE_GROUPS.forEach((group, i) => {
+    if (group.section) {
+      const h = document.createElement('h4');
+      h.textContent = t(group.section);
+      groupList.appendChild(h);
+    }
+    const examples = group.examples.map((n) => byName.get(n)).filter((ex): ex is Example => !!ex);
+    const gb = document.createElement('button');
+    gb.setAttribute('role', 'tab');
+    gb.innerHTML = `<span></span><small></small>`;
+    gb.querySelector('span')!.textContent = t(group.name);
+    gb.querySelector('small')!.textContent = String(examples.length);
+    // Hovering switches after a short pause, so that moving the pointer diagonally across
+    // other components on the way to an example doesn't switch the list under it.
+    gb.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      clearTimeout(hoverTimer);
+      hoverTimer = window.setTimeout(() => show(i), 110);
+    });
+    gb.addEventListener('pointerleave', () => clearTimeout(hoverTimer));
+    gb.addEventListener('focus', () => show(i));
+    gb.addEventListener('click', () => show(i));
+    groupButtons.push(gb);
+    groupList.appendChild(gb);
+
+    const list = document.createElement('div');
+    list.className = 'ex-list';
+    list.setAttribute('role', 'tabpanel');
+    const title = document.createElement('h3');
+    title.textContent = t(group.name);
+    list.appendChild(title);
+    for (const ex of examples) {
+      const b = document.createElement('button');
+      b.className = 'ex-item';
+      b.innerHTML = `<strong></strong><small></small>`;
+      b.querySelector('strong')!.textContent = t(ex.name);
+      b.querySelector('small')!.textContent = t(ex.description);
+      b.onclick = () => openExample(ex);
+      list.appendChild(b);
+    }
+    lists.push(list);
+    panes.appendChild(list);
+  });
+  examplesMenu.append(groupList, panes);
+  show(0);
+}
+buildExamplesMenu();
 
 async function saveToServer() {
   try {

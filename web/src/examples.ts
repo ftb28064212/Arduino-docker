@@ -216,9 +216,9 @@ void loop() {
       ...ledOnPin('10', 'yellow', YELLOW).parts,
     ],
     wires: [
-      ['pot1:GND', 'uno1:GND.2', BLACK],
-      ['pot1:VCC', 'uno1:5V', RED],
-      ['pot1:SIG', 'uno1:A0', GREEN],
+      ['pot1:SIG', 'uno1:A0', GREEN, [[239, 300], [208, 300]]],
+      ['pot1:GND', 'uno1:GND.2', BLACK, [[229, 310], [169.5, 310]]],
+      ['pot1:VCC', 'uno1:5V', RED, [[249, 345], [150, 345], [150, 205], [160, 205]]],
       ...ledOnPin('10', 'yellow', YELLOW).wires,
     ],
   },
@@ -242,16 +242,16 @@ void loop() {
 `,
     parts: [
       { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
-      { id: 'servo1', type: 'servo', x: 360, y: -60 },
+      { id: 'servo1', type: 'servo', x: 360, y: -120 },
       { id: 'pot1', type: 'potentiometer', x: 200, y: 260 },
     ],
     wires: [
-      ['servo1:GND', 'uno1:GND.1', BLACK],
-      ['servo1:V+', 'uno1:5V', RED],
-      ['servo1:PWM', 'uno1:9', ORANGE],
-      ['pot1:GND', 'uno1:GND.2', BLACK],
-      ['pot1:VCC', 'uno1:5V', RED],
-      ['pot1:SIG', 'uno1:A0', GREEN],
+      ['servo1:GND', 'uno1:GND.1', BLACK, [[115.5, -70]]],
+      ['servo1:PWM', 'uno1:9', ORANGE, [[163, -51]]],
+      ['servo1:V+', 'uno1:5V', RED, [[340, -60.5], [340, 250], [160, 250]]],
+      ['pot1:SIG', 'uno1:A0', GREEN, [[239, 300], [208, 300]]],
+      ['pot1:GND', 'uno1:GND.2', BLACK, [[229, 310], [169.5, 310]]],
+      ['pot1:VCC', 'uno1:5V', RED, [[249, 345], [150, 345], [150, 205], [160, 205]]],
     ],
   },
   {
@@ -1518,3 +1518,1052 @@ void loop() {
     };
   })(),
 );
+
+// ------------------------------------------------------------------ more examples, built on the circuits above
+
+/** A copy of an example above, with new text and code, some parts removed or changed and some added. */
+function variant(
+  baseName: string,
+  name: string,
+  description: string,
+  code: string,
+  opts: {
+    drop?: string[];
+    dropWires?: (w: Wire) => boolean;
+    change?: Record<string, Partial<ExamplePart>>;
+    parts?: ExamplePart[];
+    wires?: Wire[];
+  } = {},
+): Example {
+  const base = EXAMPLES.find((e) => e.name === baseName);
+  if (!base) throw new Error(`variant: no example "${baseName}"`);
+  const drop = new Set(opts.drop ?? []);
+  const touches = (end: string) => drop.has(end.split(':')[0]);
+  return {
+    name,
+    description,
+    code,
+    parts: [
+      ...base.parts.filter((p) => !drop.has(p.id)).map((p) => ({ ...structuredClone(p), ...(opts.change?.[p.id] ?? {}) })),
+      ...(opts.parts ?? []),
+    ],
+    wires: [
+      ...base.wires.filter((w) => !touches(w[0]) && !touches(w[1]) && !opts.dropWires?.(w as Wire)).map((w) => structuredClone(w)),
+      ...(opts.wires ?? []),
+    ],
+  };
+}
+
+/** A potentiometer below the Uno, wired to 5V, GND and an analog pin. */
+const knob = (id = 'pot1', x = 200, y = 260, analog = 'A0') => {
+  const py = y + 68.5; // pin row
+  return {
+    parts: [{ id, type: 'potentiometer', x, y }] as ExamplePart[],
+    wires: [
+      [`${id}:SIG`, `uno1:${analog}`, GREEN, [[x + 39, py - 28.5], [unoPin(0, 0, analog)[0], py - 28.5]]],
+      [`${id}:GND`, 'uno1:GND.2', BLACK, [[x + 29, py - 18.5], [169.5, py - 18.5]]],
+      [`${id}:VCC`, 'uno1:5V', RED, [[x + 49, py + 16.5], [150, py + 16.5], [150, 205], [160, 205]]],
+    ] as Wire[],
+  };
+};
+
+/** A servo turned round (180°) on the Uno's left, its signal wire running in just above the board to `pin`. */
+const servoLeft = (pin: string, id = 'servo1') => ({
+  parts: [{ id, type: 'servo', rotate: 180 as Rotation, pinAt: ['PWM', -30, -9] as [string, number, number] }] as ExamplePart[],
+  wires: [
+    [`${id}:PWM`, `uno1:${pin}`, ORANGE, [[unoPin(0, 0, pin)[0], -9]]],
+    [`${id}:V+`, 'uno1:5V', RED, [[-10, 0.5], [-10, 225], [160, 225]]],
+    [`${id}:GND`, 'uno1:GND.2', BLACK, [[-20, 10], [-20, 235], [169.5, 235]]],
+  ] as Wire[],
+});
+
+/** NTC temperature module on the Uno's left. */
+const ntcLeft = () => ({
+  parts: [{ id: 'ntc1', type: 'ntc-temperature', x: -180, y: 80, props: { temperature: 24 } }] as ExamplePart[],
+  wires: [
+    ['ntc1:GND', 'uno1:GND.2', BLACK, [[-25, 106.2], [-25, 225], [169.5, 225]]],
+    ['ntc1:VCC', 'uno1:5V', RED, [[-35, 115.8], [-35, 215], [160, 215]]],
+    ['ntc1:OUT', 'uno1:A0', GREEN, [[-15, 125.5], [-15, 245], [208, 245]]],
+  ] as Wire[],
+});
+
+const NTC_CODE = `// The NTC module is a 10 kOhm thermistor in a voltage divider: it reads
+// lower as it warms up. This formula turns the reading into degrees C.
+const float BETA = 3950;  // the thermistor's beta coefficient
+
+float readCelsius() {
+  int value = analogRead(A0);
+  return 1 / (log(1 / (1023.0 / value - 1)) / BETA + 1.0 / 298.15) - 273.15;
+}
+`;
+
+EXAMPLES.push(
+  variant(
+    'RGB color mixer',
+    'RGB color cycle',
+    'An RGB LED fades smoothly round the color wheel: red, yellow, green, cyan, blue, magenta and back.',
+    `// RGB color cycle: fade an RGB LED all the way round the color wheel.
+// Each color channel is a PWM pin (0-255). Two channels cross-fade at a
+// time: red -> green, green -> blue, blue -> red.
+const int RED_PIN = 11;
+const int GREEN_PIN = 10;
+const int BLUE_PIN = 9;
+
+void setColor(int r, int g, int b) {
+  analogWrite(RED_PIN, r);
+  analogWrite(GREEN_PIN, g);
+  analogWrite(BLUE_PIN, b);
+}
+
+void setup() {
+  pinMode(RED_PIN, OUTPUT);
+  pinMode(GREEN_PIN, OUTPUT);
+  pinMode(BLUE_PIN, OUTPUT);
+}
+
+void loop() {
+  for (int i = 0; i < 256; i++) { setColor(255 - i, i, 0); delay(8); }  // red -> green
+  for (int i = 0; i < 256; i++) { setColor(0, 255 - i, i); delay(8); }  // green -> blue
+  for (int i = 0; i < 256; i++) { setColor(i, 0, 255 - i); delay(8); }  // blue -> red
+}
+`,
+    {
+      drop: ['pot1', 'pot2', 'pot3'],
+      dropWires: (w) => /uno1:(A\d|5V)|breadboard1:[a-j](2[7-9]|[34]\d)$/.test(`${w[0]} ${w[1]}`) || /breadboard1:[a-j](2[7-9]|[34]\d)\b/.test(w[0]),
+      change: { breadboard1: { type: 'breadboard-half' } },
+    },
+  ),
+  variant(
+    'LED bar graph level',
+    'Bar graph scanner',
+    'A single lit bar sweeps back and forth along the LED bar graph.',
+    `// Bar graph scanner: one bar runs from end to end and back again.
+// Bar 1 (green, on the left) is on pin 11, bar 2 on pin 10 ... bar 10 on pin 2.
+const int FIRST_PIN = 11;
+const int BARS = 10;
+
+void setup() {
+  for (int i = 0; i < BARS; i++) pinMode(FIRST_PIN - i, OUTPUT);
+}
+
+void show(int bar) {
+  for (int i = 0; i < BARS; i++) digitalWrite(FIRST_PIN - i, i == bar ? HIGH : LOW);
+  delay(60);
+}
+
+void loop() {
+  for (int bar = 0; bar < BARS - 1; bar++) show(bar);   // left to right
+  for (int bar = BARS - 1; bar > 0; bar--) show(bar);   // and back
+}
+`,
+    { drop: ['pot1'] },
+  ),
+  variant(
+    'RGB LED strip (WS2812)',
+    'LED strip level meter',
+    'A knob lights more or fewer LEDs on a WS2812 strip, shading from green through yellow to red.',
+    `// LED strip level meter: the knob sets how many of the 16 LEDs are lit.
+// Low LEDs are green, the middle ones yellow and the top ones red.
+#include <Adafruit_NeoPixel.h>
+
+const int DATA_PIN = 6;
+const int NUM_LEDS = 16;
+Adafruit_NeoPixel strip(NUM_LEDS, DATA_PIN, NEO_GRB + NEO_KHZ800);
+
+void setup() {
+  strip.begin();
+  strip.setBrightness(80);
+}
+
+void loop() {
+  int lit = map(analogRead(A0), 0, 1023, 0, NUM_LEDS);
+  for (int i = 0; i < NUM_LEDS; i++) {
+    uint32_t color = 0;  // off
+    if (i < lit) {
+      if (i < 8) color = strip.Color(0, 255, 0);         // green
+      else if (i < 12) color = strip.Color(255, 160, 0); // yellow
+      else color = strip.Color(255, 0, 0);               // red
+    }
+    strip.setPixelColor(i, color);
+  }
+  strip.show();
+  delay(30);
+}
+`,
+    { parts: knob().parts, wires: knob().wires },
+  ),
+  variant(
+    '7-segment counter',
+    '7-segment dice',
+    'Press the button to roll a die: the display spins through numbers and stops on 1 to 6.',
+    `// 7-segment dice: press the button to roll.
+//      A
+//    F   B
+//      G
+//    E   C
+//      D
+const int SEGMENT_PINS[7] = {2, 3, 5, 7, 8, 10, 9};  // pins for A, B, C, D, E, F, G
+const int BUTTON_PIN = 12;                           // to GND when pressed
+
+const byte DIGITS[10] = {  // bit 0 = A ... bit 6 = G
+  0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110,
+  0b1101101, 0b1111101, 0b0000111, 0b1111111, 0b1101111,
+};
+const byte DASH = 0b1000000;  // just the middle segment
+
+void showSegments(byte segments) {
+  for (int s = 0; s < 7; s++) digitalWrite(SEGMENT_PINS[s], bitRead(segments, s));
+}
+
+void setup() {
+  for (int s = 0; s < 7; s++) pinMode(SEGMENT_PINS[s], OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  Serial.begin(9600);
+  showSegments(DASH);
+}
+
+void loop() {
+  if (digitalRead(BUTTON_PIN) == HIGH) return;  // wait for a press
+  randomSeed(micros());                         // the press time makes it random
+  int value = 1;
+  for (int spin = 0; spin < 12; spin++) {       // spin, slowing down
+    value = random(1, 7);
+    showSegments(DIGITS[value]);
+    delay(40 + spin * 15);
+  }
+  Serial.print("Rolled a ");
+  Serial.println(value);
+  while (digitalRead(BUTTON_PIN) == LOW) delay(10);  // wait for release
+}
+`,
+  ),
+  variant(
+    'Shift register (74HC595)',
+    'Shift register chaser',
+    'A 74HC595 runs a light back and forth along its 8 LEDs, using only 3 data pins.',
+    `// Shift register chaser: one lit LED runs back and forth along the 8 outputs.
+const int DATA_PIN = 7;   // DS
+const int OE_PIN = 8;     // OE
+const int LATCH_PIN = 9;  // ST_CP
+const int CLOCK_PIN = 10; // SH_CP
+
+void show(byte pattern) {
+  digitalWrite(LATCH_PIN, LOW);
+  shiftOut(DATA_PIN, CLOCK_PIN, MSBFIRST, pattern);
+  digitalWrite(LATCH_PIN, HIGH);
+  delay(90);
+}
+
+void setup() {
+  pinMode(DATA_PIN, OUTPUT);
+  pinMode(OE_PIN, OUTPUT);
+  pinMode(LATCH_PIN, OUTPUT);
+  pinMode(CLOCK_PIN, OUTPUT);
+  digitalWrite(OE_PIN, LOW);  // outputs on
+}
+
+void loop() {
+  for (int i = 0; i < 7; i++) show(1 << i);   // Q0 -> Q7
+  for (int i = 7; i > 0; i--) show(1 << i);   // and back
+}
+`,
+  ),
+  variant(
+    'Button',
+    'Button toggle',
+    'Each press of the button switches the LED on or off, with debouncing.',
+    `// Button toggle: press once for on, again for off.
+// A real button "bounces" (flickers on and off for a few ms when pressed),
+// so a change only counts once the button has been steady for 30 ms.
+const int BUTTON_PIN = 2;
+const int LED_PIN = 8;
+
+bool ledOn = false;
+bool lastReading = HIGH;
+bool steadyState = HIGH;
+unsigned long lastChange = 0;
+
+void setup() {
+  pinMode(BUTTON_PIN, INPUT_PULLUP);  // pressed = LOW
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  bool reading = digitalRead(BUTTON_PIN);
+  if (reading != lastReading) lastChange = millis();
+  lastReading = reading;
+
+  if (millis() - lastChange > 30 && reading != steadyState) {
+    steadyState = reading;
+    if (steadyState == LOW) {  // a new press
+      ledOn = !ledOn;
+      digitalWrite(LED_PIN, ledOn);
+      Serial.println(ledOn ? "LED on" : "LED off");
+    }
+  }
+}
+`,
+  ),
+  variant(
+    'Servo knob',
+    'Servo sweep',
+    'A servo sweeps slowly from 0° to 180° and back using the Servo library.',
+    `// Servo sweep: move the servo one degree at a time, 0 to 180 and back.
+#include <Servo.h>
+
+Servo servo;
+
+void setup() {
+  servo.attach(9);
+}
+
+void loop() {
+  for (int angle = 0; angle <= 180; angle++) {
+    servo.write(angle);
+    delay(15);
+  }
+  for (int angle = 180; angle >= 0; angle--) {
+    servo.write(angle);
+    delay(15);
+  }
+}
+`,
+    { drop: ['pot1'] },
+  ),
+  variant(
+    'Stepper motor (A4988)',
+    'Stepper knob',
+    'Turn the knob and the stepper motor follows it, step by step, to the matching position.',
+    `// Stepper knob: the stepper's arm follows the knob.
+// The knob (0..1023) is mapped to a target step (0..199, one full turn).
+// Each time round the loop the motor takes one step towards the target.
+const int STEP_PIN = 3;
+const int DIR_PIN = 4;
+const int STEPS_PER_TURN = 200;
+
+int position = 0;  // where the motor is now, in steps
+
+void setup() {
+  pinMode(STEP_PIN, OUTPUT);
+  pinMode(DIR_PIN, OUTPUT);
+}
+
+void loop() {
+  int target = map(analogRead(A0), 0, 1023, 0, STEPS_PER_TURN - 1);
+  if (target == position) return;
+  bool forward = target > position;
+  digitalWrite(DIR_PIN, forward ? HIGH : LOW);
+  digitalWrite(STEP_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(STEP_PIN, LOW);
+  position += forward ? 1 : -1;
+  delay(4);  // top speed
+}
+`,
+    {
+      // the motor supply moves to the right (turned round, terminals up) to make room for the knob
+      change: { psu1: { rotate: 180, pinAt: ['-', 640.8, 260] } },
+      dropWires: (w) => w[0].startsWith('psu1:') || w[1].startsWith('psu1:'),
+      parts: knob().parts,
+      wires: [
+        ...knob().wires,
+        ['driver1:GND', 'psu1:-', BLACK, [[319.2, 230], [640.8, 230]]],
+        ['driver1:VMOT', 'psu1:+', RED, [[309.6, 240], [669.6, 240]]],
+      ],
+    },
+  ),
+  variant(
+    'DC motor (TA6586)',
+    'Motor speed knob',
+    'A knob drives a DC motor: center is stop, turn right to go forwards and left for backwards, faster the further you turn.',
+    `// Motor speed knob: the knob sets the motor's speed and direction.
+// Center (about 512) stops the motor. Further from the center = faster.
+const int FI_PIN = 5;  // forward input of the TA6586 (PWM)
+const int BI_PIN = 6;  // backward input (PWM)
+const int DEAD_ZONE = 40;
+
+void setup() {
+  pinMode(FI_PIN, OUTPUT);
+  pinMode(BI_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  int offset = analogRead(A0) - 512;   // -512 .. 511
+  int speed = 0;
+  if (offset > DEAD_ZONE) {
+    speed = map(offset, DEAD_ZONE, 511, 60, 255);
+    analogWrite(FI_PIN, speed);
+    digitalWrite(BI_PIN, LOW);
+  } else if (offset < -DEAD_ZONE) {
+    speed = map(-offset, DEAD_ZONE, 512, 60, 255);
+    digitalWrite(FI_PIN, LOW);
+    analogWrite(BI_PIN, speed);
+    speed = -speed;
+  } else {
+    digitalWrite(FI_PIN, LOW);   // both LOW = coast to a stop
+    digitalWrite(BI_PIN, LOW);
+  }
+
+  static unsigned long lastPrint = 0;
+  if (millis() - lastPrint > 500) {
+    lastPrint = millis();
+    Serial.print("speed ");
+    Serial.println(speed);
+  }
+  delay(20);
+}
+`,
+    { parts: knob().parts, wires: knob().wires },
+  ),
+);
+
+/** Joystick parts and wiring from "Joystick servo control" (the stick at the Uno's lower right). */
+const joystickRight = () => {
+  const base = EXAMPLES.find((e) => e.name === 'Joystick servo control')!;
+  return {
+    parts: base.parts.filter((p) => p.id === 'joystick1').map((p) => structuredClone(p)),
+    wires: base.wires.filter((w) => w[0].startsWith('joystick1:')).map((w) => structuredClone(w)) as Wire[],
+  };
+};
+
+/** A piezo buzzer at the Uno's lower right, on `pin` (2), its GND to GND.2. */
+const buzzerRight = (x = 285, y = 80) => ({
+  parts: [{ id: 'buzzer1', type: 'buzzer', x, y }] as ExamplePart[],
+  wires: [
+    ['buzzer1:2', 'uno1:2', ORANGE, [[x + 37, y + 100], [x + 80, y + 100], [x + 80, -40], [236.5, -40]]],
+    ['buzzer1:1', 'uno1:GND.2', BLACK, [[x + 27, 235], [169.5, 235]]],
+  ] as Wire[],
+});
+
+EXAMPLES.push(
+  variant(
+    'LCD Hello World',
+    'LCD thermometer',
+    'An NTC temperature sensor reads the temperature and the 16×2 LCD shows it in °C and °F.',
+    `// LCD thermometer: read an NTC temperature sensor and show it on the LCD.
+// Change the temperature in the sensor's inspector while the simulation runs.
+#include <LiquidCrystal.h>
+
+LiquidCrystal lcd(12, 11, 5, 4, 3, 2);  // RS, E, D4, D5, D6, D7
+
+${NTC_CODE}
+void setup() {
+  lcd.begin(16, 2);
+  lcd.print("Temperature:");
+}
+
+void loop() {
+  float c = readCelsius();
+  lcd.setCursor(0, 1);
+  lcd.print(c, 1);
+  lcd.print((char)223);  // the degree sign on this LCD
+  lcd.print("C  ");
+  lcd.print(c * 9 / 5 + 32, 1);
+  lcd.print((char)223);
+  lcd.print("F   ");
+  delay(500);
+}
+`,
+    { parts: ntcLeft().parts, wires: ntcLeft().wires },
+  ),
+  variant(
+    'Melody',
+    'Temperature alarm',
+    'Above 30 °C the buzzer beeps and the L LED flashes; set the temperature in the sensor\'s inspector.',
+    `// Temperature alarm: beep and flash when it gets too hot.
+// Change the temperature in the NTC sensor's inspector while simulating.
+const int BUZZER_PIN = 8;
+const float ALARM_AT = 30.0;  // degrees C
+
+${NTC_CODE}
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  float c = readCelsius();
+  Serial.print(c, 1);
+  Serial.println(" C");
+  if (c > ALARM_AT) {
+    digitalWrite(LED_BUILTIN, HIGH);
+    tone(BUZZER_PIN, 2000, 150);   // 2 kHz for 150 ms
+    delay(300);
+    digitalWrite(LED_BUILTIN, LOW);
+    delay(200);
+  } else {
+    delay(500);
+  }
+}
+`,
+    { parts: ntcLeft().parts, wires: ntcLeft().wires },
+  ),
+  variant(
+    'Ultrasonic distance',
+    'Parking sensor',
+    'The closer an object is to the ultrasonic sensor, the faster the buzzer beeps, like a car\'s parking sensor.',
+    `// Parking sensor: beep faster as things get closer.
+// Change the distance in the HC-SR04's inspector while the simulation runs.
+const int TRIG_PIN = 9;
+const int ECHO_PIN = 10;
+const int BUZZER_PIN = 2;
+
+long readCm() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);   // a 10 us pulse starts a measurement
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  long us = pulseIn(ECHO_PIN, HIGH, 30000);  // echo time, 0 if nothing
+  return us / 58;                 // sound takes about 58 us per cm, there and back
+}
+
+void setup() {
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  long cm = readCm();
+  Serial.print(cm);
+  Serial.println(" cm");
+  if (cm == 0 || cm > 100) {      // nothing near: stay quiet
+    noTone(BUZZER_PIN);
+    delay(200);
+  } else if (cm < 10) {           // very close: a steady tone
+    tone(BUZZER_PIN, 1500);
+    delay(200);
+  } else {                        // beep, with a gap that grows with the distance
+    tone(BUZZER_PIN, 1500, 80);
+    delay(80 + cm * 6);
+  }
+}
+`,
+    { change: { sonar1: { props: { distance: 40 } } }, parts: buzzerRight(300, 60).parts, wires: buzzerRight(300, 60).wires },
+  ),
+  {
+    name: 'Motion alarm',
+    description: 'A PIR motion sensor sets off a buzzer and the L LED; trigger it with "Simulate motion" in its inspector.',
+    code: `// Motion alarm: a PIR sensor's OUT goes HIGH for a few seconds after it
+// sees movement. Select the sensor and click "Simulate motion" while running.
+const int PIR_PIN = 3;
+const int BUZZER_PIN = 2;
+
+void setup() {
+  pinMode(PIR_PIN, INPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+  Serial.println("Watching for motion...");
+}
+
+void loop() {
+  static bool wasMoving = false;
+  bool moving = digitalRead(PIR_PIN) == HIGH;
+  if (moving != wasMoving) {
+    Serial.println(moving ? "Motion detected!" : "All quiet");
+    wasMoving = moving;
+  }
+  if (moving) {
+    digitalWrite(LED_BUILTIN, HIGH);
+    tone(BUZZER_PIN, 880, 120);
+    delay(200);
+    digitalWrite(LED_BUILTIN, LOW);
+    tone(BUZZER_PIN, 660, 120);
+    delay(200);
+  } else {
+    delay(50);
+  }
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'pir1', type: 'pir', x: 180, y: -170, props: { delay: 4 } },
+      ...buzzerRight().parts,
+    ],
+    wires: [
+      ['pir1:OUT', 'uno1:3', GREEN, [[225.9, -30], [227, -30]]],
+      ['pir1:VCC', 'uno1:5V', RED, [[216.2, -50], [-20, -50], [-20, 225], [160, 225]]],
+      ['pir1:GND', 'uno1:GND.2', BLACK, [[235.6, -60], [390, -60], [390, 235], [169.5, 235]]],
+      ...buzzerRight().wires,
+    ],
+  },
+  variant(
+    'Melody',
+    'Tilt alarm',
+    'When the tilt switch is tipped over the buzzer sounds; tick "Tilted" in its inspector while simulating.',
+    `// Tilt alarm: sound the buzzer while the tilt switch is tipped.
+// A tilt switch has a little ball that closes a contact when tilted.
+// Tick "Tilted" in the sensor's inspector while the simulation runs.
+const int TILT_PIN = A1;     // analog pins work as digital inputs too
+const int BUZZER_PIN = 8;
+
+void setup() {
+  pinMode(TILT_PIN, INPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  static bool wasTilted = false;
+  bool tilted = digitalRead(TILT_PIN) == HIGH;
+  if (tilted != wasTilted) {
+    Serial.println(tilted ? "Tilted!" : "Level again");
+    wasTilted = tilted;
+  }
+  digitalWrite(LED_BUILTIN, tilted);
+  if (tilted) {
+    tone(BUZZER_PIN, 1200, 100);
+    delay(150);
+  } else {
+    delay(20);
+  }
+}
+`,
+    {
+      parts: [{ id: 'tilt1', type: 'tilt-switch', x: -150, y: 88 }],
+      wires: [
+        ['tilt1:GND', 'uno1:GND.2', BLACK, [[-25, 106], [-25, 225], [169.5, 225]]],
+        ['tilt1:VCC', 'uno1:5V', RED, [[-35, 115.8], [-35, 215], [160, 215]]],
+        ['tilt1:OUT', 'uno1:A1', GREEN, [[-15, 125.5], [-15, 245], [217.5, 245]]],
+      ],
+    },
+  ),
+  (() => {
+    const bx = 300, by = 40;
+    const h = (n: string) => hole(bx, by, n);
+    return {
+      name: 'Night light',
+      description: 'A light-dependent resistor (LDR) senses how dark it is, and an LED glows brighter as the light fades.',
+      code: `// Night light: the darker it gets, the brighter the LED.
+// The LDR and the 10 kOhm resistor form a voltage divider on A0: in bright
+// light the LDR's resistance is low and A0 reads high; in the dark it reads low.
+// Change the light level in the LDR's inspector while the simulation runs.
+const int SENSOR_PIN = A0;
+const int LED_PIN = 9;   // PWM pin
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  int light = analogRead(SENSOR_PIN);              // 0 (dark) .. 1023 (bright)
+  int brightness = map(light, 0, 1023, 255, 0);    // the reverse for the LED
+  analogWrite(LED_PIN, brightness);
+
+  Serial.print("light ");
+  Serial.print(light);
+  Serial.print("  LED ");
+  Serial.println(brightness);
+  delay(250);
+}
+`,
+      parts: [
+        { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+        { id: 'breadboard1', type: 'breadboard-half', x: bx, y: by },
+        { id: 'ldr1', type: 'ldr', props: { lux: 50 }, on: ['1', 'breadboard1', 'f2'] },
+        { id: 'r1', type: 'resistor', props: { value: 10000 }, on: ['1', 'breadboard1', 'h3'] },
+        { id: 'led1', type: 'led', props: { color: 'yellow' }, on: ['C', 'breadboard1', 'f14'] },
+        { id: 'r2', type: 'resistor', props: { value: 220 }, on: ['1', 'breadboard1', 'h15'] },
+      ],
+      wires: [
+        ['uno1:A0', 'breadboard1:j3', GREEN, [[208, 225], [h('j3')[0], 225]]],
+        ['uno1:GND.2', 'breadboard1:bn.5', BLACK, [[169.5, 235], [h('bn.5')[0], 235]]],
+        ['uno1:5V', 'breadboard1:bp.7', RED, [[160, 245], [h('bp.7')[0], 245]]],
+        ['breadboard1:j2', 'breadboard1:bp.2', RED],
+        ['breadboard1:j9', 'breadboard1:bn.9', BLACK],
+        ['breadboard1:j14', 'breadboard1:bn.14', BLACK],
+        ['uno1:9', 'breadboard1:i21', ORANGE, [[163, -20], [h('i21')[0], -20]]],
+      ],
+    };
+  })(),
+  variant(
+    'OLED display',
+    'Joystick sketchpad',
+    'Drag the joystick to draw lines on the OLED display, like an etch-a-sketch; press SEL to wipe it clean.',
+    `// Joystick sketchpad: a dot moves with the joystick and leaves a trail on
+// the OLED. Drag the stick while the simulation runs; press SEL to clear.
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+Adafruit_SSD1306 display(128, 64, &Wire, -1);
+const int SEL_PIN = 2;
+float x = 64, y = 32;   // pen position
+
+void setup() {
+  pinMode(SEL_PIN, INPUT_PULLUP);
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  display.clearDisplay();
+  display.display();
+}
+
+void loop() {
+  // Centre is about 512; HORZ is high to the left, VERT high when pushed up
+  x -= (analogRead(A1) - 512) / 200.0;
+  y -= (analogRead(A0) - 512) / 200.0;
+  x = constrain(x, 0, 127);
+  y = constrain(y, 0, 63);
+  if (digitalRead(SEL_PIN) == LOW) display.clearDisplay();
+  display.drawPixel((int)x, (int)y, SSD1306_WHITE);
+  display.display();
+  delay(20);
+}
+`,
+    { parts: joystickRight().parts, wires: joystickRight().wires },
+  ),
+  variant(
+    'Matrix keypad',
+    'Keypad door lock',
+    'Type the code 2580 and # on the keypad to swing a servo "lock" open for five seconds.',
+    `// Keypad door lock: the right code opens a servo-driven latch.
+// Click the keys while the simulation runs: 2 5 8 0 then #.
+// * clears what you have typed.
+#include <Keypad.h>
+#include <Servo.h>
+
+const byte ROWS = 4;
+const byte COLS = 4;
+char keys[ROWS][COLS] = {
+  {'1', '2', '3', 'A'},
+  {'4', '5', '6', 'B'},
+  {'7', '8', '9', 'C'},
+  {'*', '0', '#', 'D'},
+};
+byte rowPins[ROWS] = {9, 8, 7, 6};  // R1..R4
+byte colPins[COLS] = {5, 4, 3, 2};  // C1..C4
+Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
+
+Servo latch;
+const int LOCKED_ANGLE = 0, OPEN_ANGLE = 90;  // servo positions
+const String SECRET = "2580";
+String entered = "";
+
+void setup() {
+  latch.attach(10);
+  latch.write(LOCKED_ANGLE);
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+  Serial.println("Locked. Enter the code and press #");
+}
+
+void loop() {
+  char key = keypad.getKey();
+  if (!key) return;
+  if (key == '*') {
+    entered = "";
+    Serial.println("Cleared");
+  } else if (key == '#') {
+    if (entered == SECRET) {
+      Serial.println("Open!");
+      digitalWrite(LED_BUILTIN, HIGH);
+      latch.write(OPEN_ANGLE);
+      delay(5000);
+      latch.write(LOCKED_ANGLE);
+      digitalWrite(LED_BUILTIN, LOW);
+      Serial.println("Locked again");
+    } else {
+      Serial.println("Wrong code");
+    }
+    entered = "";
+  } else {
+    entered += key;
+    Serial.print('*');  // don't show the digits
+  }
+}
+`,
+    { parts: servoLeft('10').parts, wires: servoLeft('10').wires },
+  ),
+  variant(
+    'IR remote',
+    'IR remote dimmer',
+    'Control an LED with the remote: POWER switches it on and off, + and − change the brightness, 0–9 pick a level.',
+    `// IR remote dimmer: an LED controlled by the infrared remote.
+// Click the remote's buttons while the simulation runs.
+#include <IRremote.hpp>
+
+const int IR_PIN = 2;
+const int LED_PIN = 9;     // PWM pin
+bool on = true;
+int level = 5;             // brightness 0..9
+
+void update() {
+  int brightness = on ? map(level, 0, 9, 0, 255) : 0;
+  analogWrite(LED_PIN, brightness);
+  Serial.print(on ? "On, level " : "Off, level ");
+  Serial.println(level);
+}
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(9600);
+  IrReceiver.begin(IR_PIN);
+  update();
+}
+
+void loop() {
+  if (!IrReceiver.decode()) return;
+  if (!(IrReceiver.decodedIRData.flags & IRDATA_FLAGS_IS_REPEAT)) {
+    switch (IrReceiver.decodedIRData.command) {
+      case 0xA2: on = !on; break;                          // POWER
+      case 0x02: level = min(level + 1, 9); on = true; break; // PLUS
+      case 0x98: level = max(level - 1, 0); break;            // MINUS
+      case 0x68: level = 0; break;  case 0x30: level = 1; break;  // 0, 1
+      case 0x18: level = 2; break;  case 0x7A: level = 3; break;  // 2, 3
+      case 0x10: level = 4; break;  case 0x38: level = 5; break;  // 4, 5
+      case 0x5A: level = 6; break;  case 0x42: level = 7; break;  // 6, 7
+      case 0x4A: level = 8; break;  case 0x52: level = 9; break;  // 8, 9
+    }
+    update();
+  }
+  IrReceiver.resume();
+}
+`,
+    { parts: ledOnPin('9', 'red', ORANGE).parts, wires: ledOnPin('9', 'red', ORANGE).wires },
+  ),
+  variant(
+    'RFID reader (RC522)',
+    'RFID door lock',
+    'Only the white card opens the servo lock; the key fob is refused. Pick the tag in the reader\'s inspector.',
+    `// RFID door lock: the allowed card turns the servo latch open for 3 s.
+// Select the reader and choose a tag under "Tag on reader" while simulating.
+#include <SPI.h>
+#include <MFRC522.h>
+#include <Servo.h>
+
+MFRC522 rfid(10, 9);   // SDA (SS) on 10, RST on 9
+Servo latch;
+const byte ALLOWED[4] = {0xA3, 0x5F, 0x12, 0x9C};  // the white card
+
+void setup() {
+  Serial.begin(9600);
+  SPI.begin();
+  rfid.PCD_Init();
+  latch.attach(6);
+  latch.write(0);   // locked
+  Serial.println("Locked. Hold a tag over the reader...");
+}
+
+void loop() {
+  if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
+  bool allowed = rfid.uid.size == 4;
+  for (byte i = 0; i < 4 && allowed; i++) {
+    if (rfid.uid.uidByte[i] != ALLOWED[i]) allowed = false;
+  }
+  if (allowed) {
+    Serial.println("Welcome! Unlocked");
+    digitalWrite(LED_BUILTIN, HIGH);
+    latch.write(90);
+    delay(3000);
+    latch.write(0);
+    digitalWrite(LED_BUILTIN, LOW);
+    Serial.println("Locked");
+  } else {
+    Serial.println("Access denied");
+  }
+  rfid.PICC_HaltA();
+}
+`,
+    {
+      dropWires: (w) => w[1] === 'rfid1:3.3V',
+      parts: [{ id: 'servo1', type: 'servo', rotate: 90, pinAt: ['PWM', 440, 120] }],
+      wires: [
+        ['uno1:3.3V', 'rfid1:3.3V', RED, [[150, 330], [560, 330], [560, -37]]],
+        ['servo1:PWM', 'uno1:6', ORANGE, [[440, -3], [198.5, -3]]],
+        ['servo1:V+', 'uno1:5V', RED, [[449.5, 105], [530, 105], [530, 310], [160, 310]]],
+        ['servo1:GND', 'uno1:GND.2', BLACK, [[459, 110], [520, 110], [520, 300], [169.5, 300]]],
+      ],
+    },
+  ),
+  variant(
+    'Relays & power supply',
+    'Relay timer',
+    'Press the button and the relay switches a 12 V lamp on for five seconds, then off again.',
+    `// Relay timer: one press turns the relay (and its 12 V LED) on for 5 s.
+// The relay module lets a 5 V Arduino pin switch a separate 12 V circuit.
+const int BUTTON_PIN = 12;   // to GND when pressed
+const int RELAY_PIN = 7;     // the relay module's IN (active HIGH)
+const unsigned long ON_TIME = 5000;
+
+void setup() {
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(RELAY_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  if (digitalRead(BUTTON_PIN) == LOW) {
+    Serial.println("Relay on");
+    digitalWrite(RELAY_PIN, HIGH);
+    for (int s = ON_TIME / 1000; s > 0; s--) {
+      Serial.print(s);
+      Serial.println(" s left");
+      delay(1000);
+    }
+    digitalWrite(RELAY_PIN, LOW);
+    Serial.println("Relay off");
+  }
+}
+`,
+    {
+      drop: ['ssr1', 'r2', 'led2'],
+      dropWires: (w) => w[0] === 'psu1:+' && w[1] === 'ssr1:L1',
+      parts: [{ id: 'btn1', type: 'pushbutton', props: { color: 'green' }, pinAt: ['1.l', 250, -60] }],
+      wires: [
+        ['uno1:12', 'btn1:1.l', GREEN, [[134.5, -60]]],
+        ['btn1:2.r', 'uno1:GND.1', BLACK, [[330, -41], [330, -80], [115.5, -80]]],
+      ],
+    },
+  ),
+  variant(
+    'Transistor switch',
+    'Transistor fan',
+    'A transistor lets a PWM pin run a DC motor fan, speeding it up and slowing it down; a diode protects it.',
+    `// Transistor fan: an Arduino pin can only give about 20 mA, far too little
+// for a motor. A transistor switches the motor's bigger current instead,
+// and PWM on its base sets the speed. The diode across the motor soaks up
+// the voltage spike the motor makes when it is switched off.
+const int FAN_PIN = 9;   // PWM pin, through 1 kOhm to the transistor's base
+
+void setup() {
+  pinMode(FAN_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  Serial.println("Speeding up");
+  for (int speed = 0; speed <= 255; speed += 5) {
+    analogWrite(FAN_PIN, speed);
+    delay(60);
+  }
+  delay(1500);
+  Serial.println("Slowing down");
+  for (int speed = 255; speed >= 0; speed -= 5) {
+    analogWrite(FAN_PIN, speed);
+    delay(60);
+  }
+  delay(1500);
+}
+`,
+    {
+      drop: ['r2', 'led1'],
+      parts: [
+        { id: 'motor1', type: 'dc-motor', props: { attachment: 'fan' }, pinAt: ['-', 369.6, -40] },
+        { id: 'd1', type: 'diode', rotate: 270, pinAt: ['C', 420, -10] },
+      ],
+      wires: [
+        ['q1:C', 'motor1:-', YELLOW],
+        ['motor1:+', 'd1:C', RED, [[388.8, -10]]],
+        ['d1:A', 'q1:C', YELLOW, [[420, 75], [369.6, 75]]],
+        ['d1:C', 'uno1:5V', RED, [[450, -10], [450, 235], [160, 235]]],
+      ],
+    },
+  ),
+  {
+    name: 'DIP switch binary',
+    description: 'Eight DIP switches make an 8-bit binary number; the Serial Monitor shows it in decimal and binary.',
+    code: `// DIP switch binary: each switch is one bit of a number from 0 to 255.
+// Switch 1 (left) is the highest bit, switch 8 (right) the lowest.
+// A switch that is ON connects its pin to GND, so ON reads LOW.
+// Click the switches while the simulation runs.
+const int SWITCH_PINS[8] = {9, 8, 7, 6, 5, 4, 3, 2};  // switches 1..8
+
+void setup() {
+  for (int i = 0; i < 8; i++) pinMode(SWITCH_PINS[i], INPUT_PULLUP);
+  Serial.begin(9600);
+}
+
+void loop() {
+  static int last = -1;
+  int value = 0;
+  for (int i = 0; i < 8; i++) {
+    value = value * 2 + (digitalRead(SWITCH_PINS[i]) == LOW ? 1 : 0);
+  }
+  if (value != last) {
+    last = value;
+    Serial.print(value);
+    Serial.print("  = 0b");
+    for (int bit = 7; bit >= 0; bit--) Serial.print(bitRead(value, bit));
+    Serial.println();
+  }
+  delay(20);
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'dip1', type: 'dip-switch-8', pinAt: ['1a', 163, -40] },
+    ],
+    wires: [
+      ...['9', '8', '7', '6', '5', '4', '3', '2'].map((pin, i): Wire =>
+        [`dip1:${i + 1}a`, `uno1:${pin}`, [YELLOW, GREEN][i % 2], [[163 + 9.6 * i, -20], [unoPin(0, 0, pin)[0], -20]]]),
+      ...[1, 2, 3, 4, 5, 6, 7].map((i): Wire => [`dip1:${i}b`, `dip1:${i + 1}b`, BLACK, [[163 + 9.6 * (i - 1), -100], [163 + 9.6 * i, -100]]]),
+      ['dip1:1b', 'uno1:GND.1', BLACK, [[163, -100], [115.5, -100]]],
+    ],
+  },
+  {
+    name: 'Voltage divider',
+    description: 'Two resistors split a 9 V battery\'s voltage; the voltmeter shows the lower resistor\'s share (no Arduino).',
+    code: `// This circuit has no Arduino: it runs on the 9 V battery alone.
+// Two resistors in series share the battery's voltage in proportion to
+// their values: Vout = 9 V x R2 / (R1 + R2) = 9 x 4.7k / 14.7k = about 2.88 V.
+// Change R1 or R2 in the inspector and watch the voltmeter while simulating.
+void setup() {}
+void loop() {}
+`,
+    parts: [
+      { id: 'bat1', type: 'battery-9v', x: 0, y: 0 },
+      { id: 'r1', type: 'resistor', rotate: 90, props: { value: 10000 }, pinAt: ['1', 120, -80], meter: true },
+      { id: 'r2', type: 'resistor', rotate: 90, props: { value: 4700 }, pinAt: ['1', 120, -21.2] },
+      { id: 'meter1', type: 'voltmeter', x: 200, y: -40 },
+    ],
+    wires: [
+      ['bat1:+', 'r1:1', RED, [[18.4, -80]]],
+      ['r2:2', 'bat1:-', BLACK, [[120, 50], [70, 50], [70, -10], [37.6, -10]]],
+      ['meter1:V', 'r1:2', RED, [[276.8, 140], [330, 140], [330, -60], [140, -60], [140, -21.2]]],
+      ['meter1:COM', 'r2:2', BLACK, [[238.4, 155], [120, 155]]],
+    ],
+  },
+);
+
+/**
+ * The Examples menu: examples sorted by the component they show off. An example can sit under
+ * several components. `section` starts a new heading in the menu.
+ */
+export interface ExampleGroup {
+  section?: string;
+  name: string;
+  examples: string[];
+}
+
+export const EXAMPLE_GROUPS: ExampleGroup[] = [
+  { section: 'Lights', name: 'LEDs', examples: ['Blink', 'Fade (PWM)', 'Nano on a breadboard'] },
+  { name: 'RGB LEDs', examples: ['RGB color mixer', 'RGB color cycle'] },
+  { name: 'LED bar graph', examples: ['LED bar graph level', 'Bar graph scanner'] },
+  { name: 'LED strips (WS2812)', examples: ['RGB LED strip (WS2812)', 'LED strip level meter'] },
+  { section: 'Displays', name: '7-segment displays', examples: ['7-segment counter', '7-segment dice', '4-digit stopwatch'] },
+  { name: 'LCD 16×2', examples: ['LCD Hello World', 'LCD thermometer'] },
+  { name: 'OLED display', examples: ['OLED display', 'Joystick sketchpad'] },
+  { section: 'Inputs', name: 'Buttons & switches', examples: ['Button', 'Button toggle', 'DIP switch binary'] },
+  { name: 'Potentiometers', examples: ['Potentiometer + Serial', 'Servo knob', 'RGB color mixer', 'LED bar graph level'] },
+  { name: 'Joystick', examples: ['Joystick servo control', 'Joystick sketchpad'] },
+  { name: 'Keypad', examples: ['Matrix keypad', 'Keypad door lock'] },
+  { name: 'IR remote', examples: ['IR remote', 'IR remote dimmer'] },
+  { name: 'RFID reader', examples: ['RFID reader (RC522)', 'RFID door lock'] },
+  { section: 'Sensors', name: 'Light sensors', examples: ['Light sensor', 'Night light'] },
+  { name: 'Temperature sensor', examples: ['LCD thermometer', 'Temperature alarm'] },
+  { name: 'Ultrasonic sensor', examples: ['Ultrasonic distance', 'Parking sensor'] },
+  { name: 'Motion & tilt sensors', examples: ['Motion alarm', 'Tilt alarm'] },
+  { section: 'Sound & motion', name: 'Buzzer', examples: ['Melody', 'Parking sensor', 'Motion alarm', 'Temperature alarm'] },
+  { name: 'Servo motors', examples: ['Servo sweep', 'Servo knob', 'Joystick servo control', 'Keypad door lock', 'RFID door lock'] },
+  { name: 'DC motors', examples: ['DC motor (TA6586)', 'Motor speed knob', 'Transistor fan'] },
+  { name: 'Stepper motors', examples: ['Stepper motor (A4988)', 'Stepper knob'] },
+  { section: 'Power & circuits', name: 'Relays', examples: ['Relays & power supply', 'Relay timer'] },
+  { name: 'Transistors', examples: ['Transistor switch', 'Transistor fan'] },
+  { name: 'Chips (555, 74HC595)', examples: ['Shift register (74HC595)', 'Shift register chaser', '555 blinker (no Arduino)'] },
+  { name: 'Capacitors', examples: ['Capacitor fade (no Arduino)', '555 blinker (no Arduino)'] },
+  { name: 'Power & converters', examples: ['Buck & boost converters (no Arduino)', 'Relays & power supply', 'Voltage divider'] },
+  { name: 'Measuring tools', examples: ['Oscilloscope & voltmeter', 'Voltage divider', 'Buck & boost converters (no Arduino)'] },
+];
