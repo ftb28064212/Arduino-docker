@@ -66,6 +66,7 @@ export class Inspector {
       <div class="props"></div>
       <div class="actions">
         <button data-act="rotate" ${running ? 'disabled' : ''} title="Rotate (R)">⟳ Rotate</button>
+        ${this.editor.hasMeter(part.id) ? `<button data-act="meter" class="${part.meter ? 'active' : ''}" aria-pressed="${!!part.meter}" title="Show a small window next to the part with its live voltage, current or resistance (M)">📟 Meter</button>` : ''}
         <button data-act="duplicate" ${running || def.board ? 'disabled' : ''} title="${def.board ? 'Only one Arduino per circuit' : 'Duplicate (Ctrl+D)'}">⧉ Duplicate</button>
         ${part.type.startsWith('breadboard') ? `<button data-act="unsnap" ${running || !this.editor.isSnapped(part.id) ? 'disabled' : ''} title="${this.editor.isSnapped(part.id) ? 'Separate this breadboard from the breadboards it is snapped to, keeping its parts and wires' : 'Not snapped to another breadboard'}">⇹ Un-snap</button>` : ''}
         <button data-act="delete" class="danger" ${running ? 'disabled' : ''} title="Delete (Del)">Delete</button>
@@ -164,6 +165,12 @@ export class Inspector {
       props.appendChild(row);
     }
     root.querySelector<HTMLButtonElement>('[data-act=rotate]')!.onclick = () => this.editor.rotateSelection();
+    const meterBtn = root.querySelector<HTMLButtonElement>('[data-act=meter]');
+    if (meterBtn)
+      meterBtn.onclick = () => {
+        this.editor.setMeter(part.id, !part.meter);
+        this.render(sel);
+      };
     root.querySelector<HTMLButtonElement>('[data-act=duplicate]')!.onclick = () => this.editor.duplicateSelection();
     root.querySelector<HTMLButtonElement>('[data-act=delete]')!.onclick = () => this.editor.deleteSelection();
     const unsnap = root.querySelector<HTMLButtonElement>('[data-act=unsnap]');

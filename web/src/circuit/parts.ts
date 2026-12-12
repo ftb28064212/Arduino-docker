@@ -31,6 +31,8 @@ import {
   BJTS,
   bjtModel,
   capacitorModel,
+  CONVERTERS,
+  converterModel,
   diodeModel,
   DIODES,
   MOSFETS,
@@ -108,6 +110,24 @@ export interface PartDef {
   source?: boolean;
   /** Pin groups that are electrically isolated from each other inside the part (relays). */
   isolated?: string[][];
+  /** What the part's meter window shows (false: no meter, e.g. breadboards). */
+  meter?: MeterSpec | false;
+}
+
+/**
+ * A part's meter window. Without a spec, a two-pin part shows the voltage
+ * across it and other parts list the voltage of each connected pin. Model
+ * readings (SimModel.readings, e.g. currents) are added below.
+ */
+export interface MeterSpec {
+  /** Voltage across pin pairs: [label, + pin, − pin]. */
+  across?: [string, string, string][];
+  /** Pins whose voltage to ground is listed. */
+  pins?: string[];
+  /** Resistance from the part's settings, as [label, ohms] (shown while stopped too). */
+  resistance?(props: Record<string, any>, el: any): [string, number][];
+  /** Ohmic part: also show current (and power) from the first `across` voltage and the first resistance. */
+  ohmic?: boolean;
 }
 
 const COLORS = ['red', 'green', 'blue', 'yellow', 'orange', 'white', 'purple'];
@@ -502,6 +522,34 @@ const ANALOG_PARTS: PartDef[] = [
     source: true,
   },
   {
+    type: 'buck-converter',
+    label: 'Buck converter (LM2596)',
+    category: 'Power',
+    tag: 'sim-converter',
+    description:
+      'Step-down DC-DC converter: 4.5–40 V in, adjustable 1.25–35 V out (at least 1.5 V below the input), up to 3 A, about 88% efficient. IN− and OUT− are connected. Adjust the output while simulating.',
+    defaults: { kind: 'buck', voltage: 5 },
+    props: [{ key: 'voltage', label: 'Output', type: 'range', min: 1.25, max: 35, step: 0.05, unit: 'V', live: true }],
+    apply: setProps,
+    internal: () => [['IN-', 'OUT-']],
+    pinLabels: { 'IN+': 'Input + (4.5–40 V)', 'IN-': 'Input − (ground, same as OUT−)', 'OUT+': 'Output +', 'OUT-': 'Output − (ground)' },
+    model: converterModel(CONVERTERS.buck),
+  },
+  {
+    type: 'boost-converter',
+    label: 'Boost converter (MT3608)',
+    category: 'Power',
+    tag: 'sim-converter',
+    description:
+      'Step-up DC-DC converter: 2–24 V in, adjustable 5–28 V out (never below the input), up to 2 A, about 90% efficient. IN− and OUT− are connected. Adjust the output while simulating.',
+    defaults: { kind: 'boost', voltage: 9 },
+    props: [{ key: 'voltage', label: 'Output', type: 'range', min: 5, max: 28, step: 0.1, unit: 'V', live: true }],
+    apply: setProps,
+    internal: () => [['IN-', 'OUT-']],
+    pinLabels: { 'IN+': 'Input + (2–24 V)', 'IN-': 'Input − (ground, same as OUT−)', 'OUT+': 'Output +', 'OUT-': 'Output − (ground)' },
+    model: converterModel(CONVERTERS.boost),
+  },
+  {
     type: 'diode',
     label: 'Diode',
     category: 'Semiconductors',
@@ -854,6 +902,39 @@ const DEVICE_PARTS: PartDef[] = [
 ];
 
 PARTS.push(...ANALOG_PARTS, ...DEVICE_PARTS);
+
+const potResistance = (props: Record<string, any>, el: any): [string, number][] => {
+  const r = Number(props.resistance) || 10000;
+  const span = el && el.max > el.min ? (el.value - el.min) / (el.max - el.min) : 0.5;
+  const pos = Math.min(1, Math.max(0, Number.isFinite(span) ? span : 0.5));
+  return [
+    ['VCC – GND', r],
+    ['SIG – GND', r * pos],
+    ['SIG – VCC', r * (1 - pos)],
+  ];
+};
+const METERS: Record<string, MeterSpec | false> = {
+  'breadboard-half': false,
+  'breadboard-full': false,
+  resistor: { resistance: (p) => [['Resistance', Number(p.value) || 220]], ohmic: true },
+  potentiometer: { resistance: potResistance, pins: ['SIG'] },
+  'slide-potentiometer': { resistance: potResistance, pins: ['SIG'] },
+  ldr: {
+    resistance: (p) => [['Resistance', Math.min(2e6, Math.max(100, 15e3 * Math.pow(10 / Math.max(0.01, Number(p.lux) || 0.01), 0.7)))]],
+    ohmic: true,
+  },
+  photoresistor: {
+    resistance: (p) => [['LDR', (50e3 * Math.pow(10, 0.7)) / Math.pow(Math.max(0.01, Number(p.lux) || 0.01), 0.7)]],
+    pins: ['AO', 'DO'],
+  },
+  'ntc-temperature': {
+    resistance: (p) => [['Thermistor', 10e3 * Math.exp(3950 * (1 / (Number(p.temperature ?? 24) + 273.15) - 1 / 298.15))]],
+    pins: ['OUT'],
+  },
+  'buck-converter': { pins: [], across: [] },
+  'boost-converter': { pins: [], across: [] },
+};
+for (const [type, spec] of Object.entries(METERS)) PARTS.find((p) => p.type === type)!.meter = spec;
 
 export const PART_MAP = new Map(PARTS.map((p) => [p.type, p]));
 

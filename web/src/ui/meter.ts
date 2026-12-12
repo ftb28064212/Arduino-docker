@@ -1,0 +1,63 @@
+/**
+ * Contents of the floating meter windows: a live view of a part's voltages
+ * (and currents) while simulating, and its resistance where it has one.
+ */
+import { partDef } from '../circuit/parts';
+import { amps, ohms, volts, watts } from '../sim/format';
+import type { Simulation } from '../sim/simulation';
+import type { PartData } from '../types';
+
+export interface MeterContent {
+  lines: [string, string][];
+  note?: string;
+}
+
+const MAX_PINS = 10;
+
+/** The part's pin names, in order, without duplicates. */
+function pinNames(el: any): string[] {
+  const names: string[] = [];
+  for (const p of (el?.pinInfo ?? []) as { name: string }[]) if (!names.includes(p.name)) names.push(p.name);
+  return names;
+}
+
+/** Which way round to measure a two-pin part. */
+function defaultPair(pins: string[]): [string, string] | null {
+  if (pins.length !== 2) return null;
+  for (const [a, b] of [['+', '-'], ['A', 'C'], ['IN+', 'IN-']]) if (pins.includes(a) && pins.includes(b)) return [a, b];
+  return [pins[0], pins[1]];
+}
+
+export function meterContent(part: PartData, el: any, sim: Simulation | null): MeterContent {
+  const def = partDef(part.type);
+  const spec = def.meter || {};
+  const lines: [string, string][] = [];
+  const resistances = spec.resistance?.(part.props, el) ?? [];
+  for (const [label, r] of resistances) lines.push([label, ohms(r)]);
+  if (!sim) return { lines, note: 'Start the simulation for live readings' };
+
+  const pins = pinNames(el);
+  const pair = defaultPair(pins);
+  const across = spec.across ?? (spec.pins === undefined && pair ? [['Voltage', pair[0], pair[1]] as [string, string, string]] : []);
+  across.forEach(([label, a, b], i) => {
+    if (!sim.isConnected(part.id, a) && !sim.isConnected(part.id, b)) {
+      lines.push([label, 'not connected']);
+      return;
+    }
+    const v = (sim.voltageOf(part.id, a) ?? 0) - (sim.voltageOf(part.id, b) ?? 0);
+    lines.push([label, volts(v)]);
+    if (i === 0 && spec.ohmic && resistances.length) {
+      const current = v / resistances[0][1];
+      lines.push(['Current', amps(current)], ['Power', watts(v * current)]);
+    }
+  });
+
+  const listed = spec.pins ?? (across.length ? [] : pins.filter((p) => sim.isConnected(part.id, p)));
+  for (const pin of listed.slice(0, MAX_PINS)) {
+    const v = sim.voltageOf(part.id, pin);
+    lines.push([pin, v === null || !sim.isConnected(part.id, pin) ? 'not connected' : volts(v)]);
+  }
+  if (listed.length > MAX_PINS) lines.push(['', `+ ${listed.length - MAX_PINS} more pins`]);
+  lines.push(...sim.readingsOf(part.id));
+  return lines.length ? { lines } : { lines, note: 'Nothing connected' };
+}

@@ -412,6 +412,71 @@ export class OledElement extends SvgPart {
   }
 }
 
+/**
+ * DC-DC converter module (LM2596 buck or MT3608 boost) with a small voltmeter
+ * showing the output. IN+/IN− on the left, OUT+/OUT− on the right.
+ */
+export class ConverterElement extends SvgPart {
+  private display: SVGTextElement | null = null;
+  protected afterRender() {
+    this.display = this.querySelector('.readout');
+    this.reading = null;
+  }
+  set reading(r: { vout: number; on: boolean } | null) {
+    if (!this.display) return;
+    const fmt = (v: number) => (v >= 9.995 ? v.toFixed(1) : v.toFixed(2));
+    if (!r) {
+      this.display.textContent = fmt(Number(this.props.voltage) || 5);
+      this.display.setAttribute('opacity', '0.35');
+    } else {
+      this.display.textContent = r.on || r.vout > 0.05 ? fmt(Math.max(0, r.vout)) : '';
+      this.display.setAttribute('opacity', '1');
+    }
+  }
+  protected draw(p: Record<string, any>): Drawing {
+    const boost = p.kind === 'boost';
+    const w = (boost ? 13 : 16) * P;
+    const h = 8 * P;
+    const y1 = 2 * P;
+    const y2 = 6 * P;
+    const pad = (x: number, y: number) =>
+      `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" rx="1.5" fill="#d9b44a" stroke="#8a6d1d" stroke-width="0.6"/><circle cx="${x}" cy="${y}" r="2.2" fill="#6b5414"/>`;
+    const label = (x: number, y: number, t: string, anchor: string) =>
+      `<text x="${x}" y="${y}" font-size="5.5" font-weight="700" fill="#fff" text-anchor="${anchor}">${t}</text>`;
+    const cx = w / 2;
+    // Inductor, controller chip, trimmer and the display, laid out between the pads
+    const inductor = boost
+      ? `<rect x="${cx - 31}" y="14" width="22" height="22" rx="3" fill="#2b2b2b"/><text x="${cx - 20}" y="28" font-size="6" text-anchor="middle" fill="#bbb">22</text>`
+      : `<circle cx="${cx - 26}" cy="${h / 2 - 4}" r="17" fill="#2a2a2a" stroke="#111"/><circle cx="${cx - 26}" cy="${h / 2 - 4}" r="11" fill="#b87333"/><circle cx="${cx - 26}" cy="${h / 2 - 4}" r="5" fill="#2a2a2a"/>`;
+    const chip = boost
+      ? `<rect x="${cx - 3}" y="16" width="10" height="7" fill="#222"/><text x="${cx + 2}" y="29" font-size="3.6" text-anchor="middle" fill="#ddd">MT3608</text>`
+      : `<rect x="${cx + 2}" y="8" width="22" height="16" rx="1" fill="#222"/><rect x="${cx + 4}" y="4" width="18" height="5" fill="#bbb"/><text x="${cx + 13}" y="18" font-size="4" text-anchor="middle" fill="#ddd">LM2596</text>`;
+    const trimX = boost ? cx + 20 : cx + 40;
+    const trim = `<rect x="${trimX - 7}" y="10" width="14" height="14" rx="1" fill="#1e5bd8" stroke="#0d3a99"/><circle cx="${trimX}" cy="17" r="3.4" fill="#e0c068"/><line x1="${trimX - 2.4}" y1="17" x2="${trimX + 2.4}" y2="17" stroke="#7a5c10" stroke-width="1"/>`;
+    const dw = boost ? 34 : 40;
+    const dx = boost ? cx - 12 : cx + 4;
+    const dy = h - 30;
+    return {
+      w,
+      h,
+      pins: [
+        { name: 'IN+', x: P, y: y1 },
+        { name: 'IN-', x: P, y: y2 },
+        { name: 'OUT+', x: w - P, y: y1 },
+        { name: 'OUT-', x: w - P, y: y2 },
+      ],
+      svg: `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="3" fill="${boost ? '#1b6e3a' : '#174a9c'}" stroke="${boost ? '#0f4424' : '#0f3370'}"/>
+        ${pad(P, y1)}${pad(P, y2)}${pad(w - P, y1)}${pad(w - P, y2)}
+        ${label(P + 7, y1 + 2, 'IN+', 'start')}${label(P + 7, y2 + 2, 'IN−', 'start')}
+        ${label(w - P - 7, y1 + 2, 'OUT+', 'end')}${label(w - P - 7, y2 + 2, 'OUT−', 'end')}
+        ${inductor}${chip}${trim}
+        <rect x="${dx}" y="${dy}" width="${dw}" height="16" rx="1.5" fill="#1a0505" stroke="#000"/>
+        <text class="readout" x="${dx + dw - 4}" y="${dy + 12.2}" font-size="11" font-family="monospace" font-weight="700" text-anchor="end" fill="#ff3b30"></text>
+        <text x="${cx}" y="${h - 4}" font-size="4.6" text-anchor="middle" fill="#cfe0ff">${boost ? 'BOOST · MT3608' : 'BUCK · LM2596'}</text>`,
+    };
+  }
+}
+
 define('sim-ldr', PhotoresistorElement);
 define('sim-stepper', StepperMotorElement);
 define('sim-dc-motor', DcMotorElement);
@@ -420,6 +485,7 @@ define('sim-a4988', A4988Element);
 define('sim-ws2812', Ws2812StripElement);
 define('sim-rfid', Mfrc522Element);
 define('sim-oled', OledElement);
+define('sim-converter', ConverterElement);
 
 /**
  * The wokwi IR remote positions every letter of its labels for one particular

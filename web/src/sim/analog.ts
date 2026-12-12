@@ -1,5 +1,8 @@
 import type { ModelFactory, SimModel } from './model';
 import { GROUND, type Solver } from './solver';
+import { amps as fmtAmps, volts, watts } from './format';
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Fixed time step used to integrate capacitors (seconds). */
 export const TIME_STEP = 20e-6;
@@ -100,12 +103,15 @@ export const DIODES: Record<string, { label: string; vf: number; rs: number; max
 
 function diodeModelFor(d: PwlDiode, maxCurrent: number, name: string): SimModel {
   let peak = 0;
+  let now = 0;
   const model: SimModel = {
     stamp: (s) => d.stamp(s),
     check: (v) => d.check(v),
     update(v) {
-      peak = Math.max(peak, Math.abs(d.current(v)));
+      now = d.current(v);
+      peak = Math.max(peak, Math.abs(now));
     },
+    readings: () => [['Current', fmtAmps(now)]],
     frame() {
       model.warning = peak > maxCurrent ? `${amps(peak)} through the ${name} (max ${amps(maxCurrent)}).` : undefined;
       peak = 0;
@@ -286,6 +292,7 @@ export const batteryModel: ModelFactory = (_el, part, ctx) => {
     update(v) {
       current = (volts - (v[p] - v[m])) * g;
     },
+    readings: () => [['Current', fmtAmps(current)]],
     frame() {
       model.warning = current > (volts * g) / 2 ? `The battery is short-circuited (${amps(current)}).` : undefined;
     },
@@ -331,6 +338,10 @@ export const powerSupplyModel: ModelFactory = (el, part, ctx) => {
       volts = v[p] - v[m];
       current = limited ? limit() : (setpoint() - volts) * g;
     },
+    readings: () => [
+      ['Current', fmtAmps(Math.max(0, current))],
+      ['Mode', limited ? 'current limit (CC)' : 'constant voltage'],
+    ],
     frame() {
       el.reading = { v: Math.max(0, volts), i: Math.max(0, current), limited };
     },
@@ -339,6 +350,138 @@ export const powerSupplyModel: ModelFactory = (el, part, ctx) => {
     },
   };
 };
+
+// ------------------------------------------------------------------ DC-DC converters
+
+export interface ConverterSpec {
+  kind: 'buck' | 'boost';
+  /** Input voltage range */
+  vinMin: number;
+  vinMax: number;
+  /** Adjustable output range */
+  voutMin: number;
+  voutMax: number;
+  /** Most output current before it limits */
+  iMax: number;
+  efficiency: number;
+  /** Buck: least headroom between input and output. Boost: diode drop when it can't boost. */
+  drop: number;
+}
+
+export const CONVERTERS: Record<string, ConverterSpec> = {
+  // LM2596 module
+  buck: { kind: 'buck', vinMin: 4.5, vinMax: 40, voutMin: 1.25, voutMax: 35, iMax: 3, efficiency: 0.88, drop: 1.5 },
+  // MT3608 module
+  boost: { kind: 'boost', vinMin: 2, vinMax: 24, voutMin: 5, voutMax: 28, iMax: 2, efficiency: 0.9, drop: 0.4 },
+};
+
+/**
+ * Switching DC-DC converter module (buck or boost), averaged: the output is a
+ * regulated voltage behind a small resistance (constant current above the
+ * limit), and the input draws the output power divided by the efficiency.
+ * IN− and OUT− are the same node, as on the real modules.
+ */
+export const converterModel =
+  (spec: ConverterSpec): ModelFactory =>
+  (el, part, ctx) => {
+    const inP = ctx.node('IN+');
+    const inM = ctx.node('IN-');
+    const outP = ctx.node('OUT+');
+    const outM = ctx.node('OUT-');
+    const G_OUT = 1 / 0.02;
+    const IQ = 0.005; // quiescent input current
+    let vin = 0;
+    let iin = 0;
+    let limited = false;
+    let on = false;
+    let state = { vin: 0, vout: 0, iin: 0, iout: 0 };
+    const setpoint = () => clamp(Number(part.props.voltage) || spec.voutMin, spec.voutMin, spec.voutMax);
+    /** Output voltage the converter regulates to at this input voltage. */
+    const target = () => {
+      const set = setpoint();
+      if (spec.kind === 'buck') return Math.max(0, Math.min(set, vin - spec.drop));
+      return Math.max(set, vin - spec.drop); // a boost converter can't step down: it passes the input through its diode
+    };
+    const outCurrent = (v: Float64Array) => (limited ? spec.iMax : (target() - (v[outP] - v[outM])) * G_OUT);
+    const model: SimModel = {
+      stamp(s) {
+        s.conductance(outP, outM, 1e-6); // feedback divider: keeps the output defined while off
+        if (on) {
+          if (limited) s.current(outP, outM, spec.iMax);
+          else {
+            s.conductance(outP, outM, G_OUT);
+            s.current(outP, outM, target() * G_OUT);
+          }
+        }
+        // Input: current drawn from IN+ back to IN−
+        if (iin > 0) s.current(inM, inP, iin);
+      },
+      check(v) {
+        let changed = false;
+        const newVin = v[inP] - v[inM];
+        const nowOn = on ? newVin > spec.vinMin - 0.2 : newVin >= spec.vinMin;
+        if (nowOn !== on) {
+          on = nowOn;
+          limited = false;
+          changed = true;
+        }
+        if (Math.abs(newVin - vin) > 0.005) {
+          vin = newVin;
+          changed = true;
+        }
+        if (on) {
+          const vout = v[outP] - v[outM];
+          if (!limited && (target() - vout) * G_OUT > spec.iMax) {
+            limited = true;
+            changed = true;
+          } else if (limited && vout > target()) {
+            limited = false;
+            changed = true;
+          }
+        }
+        // Input current from the output power (iterated with the rest of the circuit)
+        const iout = on ? Math.max(0, outCurrent(v)) : 0;
+        const vo = Math.max(0, v[outP] - v[outM]);
+        const want = on ? IQ + (vo * iout) / (spec.efficiency * Math.max(vin, spec.vinMin - 0.2)) : 0;
+        if (Math.abs(want - iin) > 0.0005 + 0.01 * want) {
+          iin = want;
+          changed = true;
+        }
+        return changed;
+      },
+      update(v) {
+        state = {
+          vin: v[inP] - v[inM],
+          vout: v[outP] - v[outM],
+          iin,
+          iout: on ? Math.max(0, outCurrent(v)) : 0,
+        };
+      },
+      readings: () => [
+        ['Input', `${volts(state.vin)} · ${fmtAmps(state.iin)}`],
+        ['Output', `${volts(state.vout)} · ${fmtAmps(state.iout)}`],
+        ['Power out', watts(state.vout * state.iout)],
+      ],
+      frame() {
+        el.reading = { vout: state.vout, on };
+        const vinNow = state.vin;
+        model.warning =
+          vinNow > spec.vinMax
+            ? `Input ${vinNow.toFixed(1)} V is above this module's ${spec.vinMax} V maximum.`
+            : on && limited
+              ? `Overloaded: the output is limited to ${spec.iMax} A.`
+              : on && spec.kind === 'buck' && setpoint() > vinNow - spec.drop
+                ? `The input must be at least ${spec.drop} V above the output to regulate (set ${setpoint().toFixed(2)} V).`
+                : on && spec.kind === 'boost' && setpoint() < vinNow
+                  ? `A boost converter can't step down: the output follows the input (set it above ${vinNow.toFixed(1)} V).`
+                  : undefined;
+      },
+      dispose() {
+        el.reading = null;
+      },
+    };
+    return model;
+  };
 
 // ------------------------------------------------------------------ relays
 

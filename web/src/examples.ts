@@ -12,6 +12,10 @@ export interface ExamplePart {
   on?: [string, string, string];
   /** Place the part so that its pin is at a world position: [myPin, x, y] */
   pinAt?: [string, number, number];
+  /** Show the part's meter window. */
+  meter?: boolean;
+  /** Move the meter window from its default spot (world units). */
+  meterOffset?: [number, number];
 }
 
 export interface Example {
@@ -1009,6 +1013,39 @@ void loop() {
       ['oled1:SDA', 'uno1:A4.2', BLUE, [[96.6, -185], [175, -185], [175, -15], [97, -15]]],
       ['oled1:VCC', 'uno1:5V', RED, [[77.4, -188], [-20, -188], [-20, 225], [160, 225]]],
       ['oled1:GND', 'uno1:GND.2', BLACK, [[67.8, -181], [-10, -181], [-10, 215], [169.5, 215]]],
+    ],
+  },
+  {
+    name: 'Buck & boost converters (no Arduino)',
+    description: 'A 9 V battery feeds a buck converter (down to 5 V) and a boost converter (up to 12 V); meters show the voltages and currents.',
+    code: `// This circuit has no Arduino: it shows two DC-DC converters.
+// The buck converter steps 9 V down to 5 V for a 100 Ω load, and the boost
+// converter steps it up to 12 V for an LED with a 470 Ω resistor.
+// The meter windows show each part's voltage and current: compare the power
+// going in with the power coming out (the converters are ~90% efficient).
+// Change a converter's output voltage in the inspector while simulating.
+// Select any part and press M (or click Meter) to show or hide its meter.
+void setup() {}
+void loop() {}
+`,
+    parts: [
+      { id: 'bat1', type: 'battery-9v', x: -120, y: 60, meter: true },
+      { id: 'buck1', type: 'buck-converter', x: 60, y: -40, props: { voltage: 5 }, meter: true, meterOffset: [-160, -64] },
+      { id: 'boost1', type: 'boost-converter', x: 60, y: 140, props: { voltage: 12 }, meter: true, meterOffset: [-131, -64] },
+      { id: 'r1', type: 'resistor', rotate: 90 as Rotation, props: { value: 100 }, pinAt: ['1', 300, -20.8], meter: true },
+      { id: 'r2', type: 'resistor', props: { value: 470 }, pinAt: ['1', 260, 159.2] },
+      { id: 'led1', type: 'led', rotate: 180 as Rotation, props: { color: 'red' }, pinAt: ['A', 340, 159.2], meter: true },
+    ],
+    wires: [
+      ['bat1:+', 'buck1:IN+', RED, [[-101.6, -20.8]]],
+      ['bat1:-', 'buck1:IN-', BLACK, [[-82.4, 17.6]]],
+      ['buck1:IN+', 'boost1:IN+', RED, [[40, -20.8], [40, 159.2]]],
+      ['buck1:IN-', 'boost1:IN-', BLACK, [[50, 17.6], [50, 197.6]]],
+      ['buck1:OUT+', 'r1:1', ORANGE],
+      ['r1:2', 'buck1:OUT-', BLACK, [[300, 50], [214, 50], [214, 17.6]]],
+      ['boost1:OUT+', 'r2:1', ORANGE],
+      ['r2:2', 'led1:A', ORANGE],
+      ['led1:C', 'boost1:OUT-', BLACK, [[350, 140], [385, 140], [385, 215], [185, 215], [185, 197.6]]],
     ],
   },
 );

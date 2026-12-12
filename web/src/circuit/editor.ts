@@ -42,6 +42,8 @@ export interface EditorEvents {
   notice(text: string): void;
 }
 
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export class CircuitEditor {
   parts: PartData[] = [];
   wires: WireData[] = [];
@@ -53,6 +55,11 @@ export class CircuitEditor {
   private wireLayer: SVGGElement;
   private overlay: SVGGElement;
   private tooltip: HTMLDivElement;
+  private meterLayer: HTMLDivElement;
+  private meters = new Map<string, HTMLDivElement>();
+  private metersRefreshed = 0;
+  /** Contents of a part's meter window (set by the app; knows about the simulation). */
+  meterSource: ((partId: string) => { lines: [string, string][]; note?: string }) | null = null;
   private views = new Map<string, PartView>();
   private pinCache = new Map<string, WorldPin[]>();
   private pan = { x: 40, y: 40 };
@@ -81,7 +88,9 @@ export class CircuitEditor {
     this.world.appendChild(this.svg);
     this.tooltip = document.createElement('div');
     this.tooltip.className = 'pin-tooltip';
-    root.append(this.world, this.tooltip);
+    this.meterLayer = document.createElement('div');
+    this.meterLayer.className = 'meter-layer';
+    root.append(this.world, this.meterLayer, this.tooltip);
     this.bindEvents();
     this.applyTransform();
   }
@@ -103,6 +112,7 @@ export class CircuitEditor {
     this.drawing = null;
     await Promise.all(this.parts.map((p) => this.createView(p)));
     this.renderWires();
+    this.syncMeters();
     this.queueOccupancy();
     this.events.select(null);
     // Older projects may hold several boards: keep them, but say which one runs
@@ -123,6 +133,8 @@ export class CircuitEditor {
       y: p.y ?? 0,
       rotate: p.rotate ?? 0,
       props: { ...partDef(p.type).defaults, ...(p.props ?? {}) },
+      ...(p.meter ? { meter: true } : {}),
+      ...(p.meterOffset ? { meterOffset: p.meterOffset } : {}),
     }));
     const ref = (s: string): PinRef => {
       const i = s.indexOf(':');
@@ -292,6 +304,130 @@ export class CircuitEditor {
     this.running = running;
     this.root.classList.toggle('running', running);
     this.cancelWire();
+    this.refreshMeters(true);
+  }
+
+  // ---------------------------------------------------------------- meters
+
+  /** Whether a part type can show a meter window. */
+  hasMeter(id: string) {
+    const part = this.getPart(id);
+    return !!part && partDef(part.type).meter !== false;
+  }
+
+  /** Show or hide the floating meter window of a part (allowed while simulating). */
+  setMeter(id: string, on: boolean) {
+    const part = this.getPart(id);
+    if (!part || !this.hasMeter(id) || !!part.meter === on) return;
+    if (!this.running) this.checkpoint();
+    if (on) part.meter = true;
+    else {
+      delete part.meter;
+      delete part.meterOffset;
+    }
+    this.syncMeters();
+    this.events.change();
+  }
+
+  /** Create and remove meter windows to match the parts' `meter` flags. */
+  private syncMeters() {
+    for (const [id, box] of this.meters) {
+      const part = this.getPart(id);
+      if (!part?.meter) {
+        box.remove();
+        this.meters.delete(id);
+      }
+    }
+    for (const part of this.parts) {
+      if (!part.meter || this.meters.has(part.id) || !this.hasMeter(part.id)) continue;
+      const box = document.createElement('div');
+      box.className = 'meter';
+      box.dataset.id = part.id;
+      box.innerHTML = `<header title="Drag to move"><span class="meter-title"></span><button class="meter-close" title="Hide meter (M)" aria-label="Hide meter">×</button></header><div class="meter-body"></div>`;
+      this.makeMeterDraggable(box.querySelector('header')!, part.id);
+      box.querySelector('.meter-title')!.textContent = part.id;
+      box.querySelector<HTMLButtonElement>('.meter-close')!.onclick = (e) => {
+        e.stopPropagation();
+        this.setMeter(part.id, false);
+      };
+      // Don't start a canvas pan or selection from the meter's button
+      box.querySelector('.meter-close')!.addEventListener('pointerdown', (e) => e.stopPropagation());
+      this.meterLayer.appendChild(box);
+      this.meters.set(part.id, box);
+    }
+    this.positionMeters();
+    this.refreshMeters(true);
+  }
+
+  /** Drag a meter window by its title bar (it keeps its place relative to the part). */
+  private makeMeterDraggable(handle: HTMLElement, id: string) {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest('.meter-close')) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const part = this.getPart(id);
+      if (!part) return;
+      const start = { x: e.clientX, y: e.clientY };
+      const orig = part.meterOffset ?? [0, 0];
+      let moved = false;
+      handle.setPointerCapture(e.pointerId);
+      const move = (ev: PointerEvent) => {
+        const dx = (ev.clientX - start.x) / this.zoom;
+        const dy = (ev.clientY - start.y) / this.zoom;
+        if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return;
+        moved = true;
+        part.meterOffset = [Math.round(orig[0] + dx), Math.round(orig[1] + dy)];
+        this.positionMeters(id);
+      };
+      const up = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', up);
+        handle.removeEventListener('pointercancel', up);
+        if (moved) this.events.change();
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+      handle.addEventListener('pointercancel', up);
+    });
+    // Double-click the title bar to put the meter back beside its part
+    handle.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const part = this.getPart(id);
+      if (!part?.meterOffset) return;
+      delete part.meterOffset;
+      this.positionMeters(id);
+      this.events.change();
+    });
+  }
+
+  /** Keep each meter window next to the top-right corner of its part, at a fixed size on screen. */
+  private positionMeters(only?: string) {
+    for (const [id, box] of this.meters) {
+      if (only && id !== only) continue;
+      const part = this.getPart(id);
+      if (!part || !this.views.has(id)) continue;
+      const b = this.partBounds(part);
+      const [dx, dy] = part.meterOffset ?? [0, 0];
+      const x = this.pan.x + (b.x + b.w + dx) * this.zoom + 6;
+      const y = this.pan.y + (b.y + dy) * this.zoom;
+      box.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    }
+  }
+
+  /** Update the readings (at most ~8 times a second unless forced). */
+  refreshMeters(force = false) {
+    if (!this.meters.size || !this.meterSource) return;
+    const now = performance.now();
+    if (!force && now - this.metersRefreshed < 125) return;
+    this.metersRefreshed = now;
+    for (const [id, box] of this.meters) {
+      const { lines, note } = this.meterSource(id);
+      const body = box.querySelector('.meter-body')!;
+      const html =
+        lines.map(([k, v]) => `<div class="meter-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('') +
+        (note ? `<div class="meter-note">${esc(note)}</div>` : '');
+      if (body.innerHTML !== html) body.innerHTML = html;
+    }
   }
 
   setWarning(id: string, warning: string | undefined) {
@@ -307,6 +443,7 @@ export class CircuitEditor {
   }
 
   private afterChange() {
+    this.syncMeters();
     this.renderWires();
     this.queueOccupancy();
     this.events.change();
@@ -383,6 +520,7 @@ export class CircuitEditor {
     view.wrap.style.transformOrigin = `${view.w / 2}px ${view.h / 2}px`;
     view.wrap.style.transform = `translate(${part.x}px, ${part.y}px) rotate(${part.rotate}deg)`;
     this.pinCache.delete(part.id);
+    if (this.meters.has(part.id)) this.positionMeters(part.id);
   }
 
   /** World coordinates of a part's pins. */
@@ -770,6 +908,7 @@ export class CircuitEditor {
 
   private applyTransform() {
     this.world.style.transform = `translate(${this.pan.x}px, ${this.pan.y}px) scale(${this.zoom})`;
+    this.positionMeters();
     const g = 9.6 * this.zoom * 2;
     this.root.style.backgroundSize = `${g}px ${g}px`;
     this.root.style.backgroundPosition = `${this.pan.x}px ${this.pan.y}px`;
@@ -860,6 +999,7 @@ export class CircuitEditor {
 
   /** Refresh the hover tooltip (voltages change while simulating). */
   refreshProbe() {
+    this.refreshMeters();
     if (this.hoverPin && this.running) this.tooltip.textContent = this.pinTooltip(this.hoverPin.part, this.hoverPin.pin.name);
   }
 
@@ -1111,6 +1251,9 @@ export class CircuitEditor {
       this.addPart(type, this.toWorld(e.clientX, e.clientY));
     });
 
+    // Turning a knob changes a potentiometer's resistance readout, even while stopped
+    root.addEventListener('input', () => this.refreshMeters(true));
+
     window.addEventListener('keydown', (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, .cm-editor, [contenteditable]')) return;
@@ -1123,6 +1266,12 @@ export class CircuitEditor {
         this.deleteSelection();
       } else if (e.key.toLowerCase() === 'r' && !mod) {
         this.rotateSelection();
+      } else if (e.key.toLowerCase() === 'm' && !mod && this.selection?.kind === 'part') {
+        const part = this.getPart(this.selection.id);
+        if (part) {
+          this.setMeter(part.id, !part.meter);
+          this.events.select(this.selection); // refresh the inspector's toggle
+        }
       } else if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) this.redo();

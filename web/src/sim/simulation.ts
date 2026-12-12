@@ -56,6 +56,14 @@ export class Simulation {
     this.avr = new AVRRunner(boards.length ? opts.hex : '');
 
     const net = buildNetlist(opts.parts, opts.wires, opts.pinsOf);
+    this.isConnected = (partId, pin) => {
+      const netId = net.netOf.get(pinKey(partId, pin));
+      if (netId === undefined) return false;
+      return (net.members.get(netId) ?? []).some((k) => {
+        const owner = k.slice(0, k.indexOf(':'));
+        return owner !== partId && !containers.has(owner);
+      });
+    };
     this.netOf = net.netOf;
     const nodeOfNet = this.nodeOfNet;
     const nodeFor = (key: string) => {
@@ -92,14 +100,7 @@ export class Simulation {
       const el = opts.elementOf(part.id);
       const ctx: SimContext = {
         node: (pin) => nodeFor(pinKey(part.id, pin)),
-        connected: (pin) => {
-          const netId = net.netOf.get(pinKey(part.id, pin));
-          if (netId === undefined) return false;
-          return net.members.get(netId)!.some((k) => {
-            const owner = k.slice(0, k.indexOf(':'));
-            return owner !== part.id && !containers.has(owner);
-          });
-        },
+        connected: (pin) => this.isConnected(part.id, pin),
         time: () => this.avr.cpu.cycles / CLOCK_HZ,
         schedule: (seconds, fn) => {
           this.avr.cpu.addClockEvent(fn, Math.max(1, Math.round(seconds * CLOCK_HZ)));
@@ -214,6 +215,14 @@ export class Simulation {
   action(partId: string, name: string) {
     const m = this.models.find((m) => m.id === partId)?.model as any;
     m?.[name]?.();
+  }
+
+  /** Whether a pin is connected to another part (not just to breadboard holes). */
+  isConnected: (partId: string, pin: string) => boolean;
+
+  /** Extra readings of a part's model for its meter window (e.g. currents). */
+  readingsOf(partId: string): [string, string][] {
+    return this.models.find((m) => m.id === partId)?.model.readings?.() ?? [];
   }
 
   /** Voltage of a pin (relative to GND), or null if nothing electrical is attached to it. */

@@ -7,6 +7,10 @@ export interface PartData {
   y: number;
   rotate: Rotation;
   props: Record<string, any>;
+  /** Show the floating meter window next to the part. */
+  meter?: boolean;
+  /** Where the meter window was dragged to, relative to its default spot (world units). */
+  meterOffset?: [number, number];
 }
 
 export interface PinRef {

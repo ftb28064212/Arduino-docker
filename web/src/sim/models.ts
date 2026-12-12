@@ -1,4 +1,5 @@
 import { Averager, type ModelFactory, type SimContext, type SimModel } from './model';
+import { amps as fmtAmps } from './format';
 import type { Solver } from './solver';
 
 const G_SWITCH = 100; // 10 mΩ closed contact
@@ -59,11 +60,18 @@ class LedGroup implements SimModel {
   warning?: string;
   private avg: Averager[];
   private maxCurrent = 0;
+  private currents: number[];
   constructor(
     public diodes: Diode[],
     private apply: (levels: number[]) => void,
+    /** Names for the meter window's current readings (none: too many LEDs to list). */
+    private labels?: string[],
   ) {
     this.avg = diodes.map(() => new Averager());
+    this.currents = diodes.map(() => 0);
+  }
+  readings(): [string, string][] {
+    return this.labels ? this.labels.map((l, i) => [l, fmtAmps(Math.max(0, this.currents[i]))]) : [];
   }
   stamp(s: Solver) {
     for (const d of this.diodes) d.stamp(s);
@@ -78,6 +86,7 @@ class LedGroup implements SimModel {
     let max = 0;
     this.diodes.forEach((d, i) => {
       const current = d.current(v);
+      this.currents[i] = current;
       if (current > max) max = current;
       this.avg[i].set(clamp(current / LED_FULL, 0, 1), t);
     });
@@ -103,7 +112,7 @@ export const ledModel: ModelFactory = (el, part, ctx) => {
   return new LedGroup([new Diode(ctx.node('A'), ctx.node('C'), vf)], ([level]) => {
     el.value = level > 0.004;
     el.brightness = Math.max(0.15, level);
-  });
+  }, ['Current']);
 };
 
 export const rgbLedModel: ModelFactory = (el, part, ctx) => {
@@ -115,7 +124,7 @@ export const rgbLedModel: ModelFactory = (el, part, ctx) => {
     el.ledRed = r;
     el.ledGreen = g;
     el.ledBlue = b;
-  });
+  }, ['Red current', 'Green current', 'Blue current']);
 };
 
 export const sevenSegmentModel: ModelFactory = (el, part, ctx) => {

@@ -75,6 +75,8 @@ export interface SimModel {
    * the state changed (volts), so the simulation can idle once settled.
    */
   step?(v: Float64Array, h: number): number;
+  /** Extra lines for the part's meter window, as [label, value] (e.g. the current through it). */
+  readings?(): [string, string][];
   /** Called once per animation frame to refresh visuals. */
   frame?(t: number): void;
   /** Called after the simulation stopped. */

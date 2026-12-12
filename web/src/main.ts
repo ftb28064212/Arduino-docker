@@ -5,6 +5,7 @@ import { CodeEditor } from './ui/code-editor';
 import { buildPalette } from './ui/palette';
 import { watchForUpdates } from './ui/update-check';
 import { Inspector } from './ui/inspector';
+import { meterContent } from './ui/meter';
 import { SerialMonitor } from './ui/serial';
 import { Simulation } from './sim/simulation';
 import { api } from './api';
@@ -271,6 +272,65 @@ $('#btn-new').onclick = async () => {
     wires: [],
   });
 };
+
+/**
+ * Drop-down menus: open while the mouse is over them, with a grace period so
+ * that crossing the gap below the button (or overshooting the edge) does not
+ * close them. A click opens a menu until an item is chosen, the button is
+ * clicked again, Escape is pressed or the user clicks elsewhere.
+ */
+function setupMenus() {
+  const menus = [...document.querySelectorAll<HTMLElement>('.menu')];
+  const CLOSE_DELAY = 450;
+  for (const menu of menus) {
+    const button = menu.querySelector<HTMLButtonElement>(':scope > button')!;
+    const list = menu.querySelector<HTMLElement>('.menu-list')!;
+    let timer = 0;
+    let pinned = false;
+    button.setAttribute('aria-haspopup', 'true');
+    button.setAttribute('aria-expanded', 'false');
+    const open = (pin: boolean) => {
+      clearTimeout(timer);
+      for (const other of menus) if (other !== menu) other.dispatchEvent(new Event('menu-close'));
+      pinned = pinned || pin;
+      menu.classList.add('open');
+      button.setAttribute('aria-expanded', 'true');
+    };
+    const close = () => {
+      clearTimeout(timer);
+      pinned = false;
+      menu.classList.remove('open');
+      button.setAttribute('aria-expanded', 'false');
+    };
+    menu.addEventListener('menu-close', close);
+    menu.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') open(false);
+    });
+    menu.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse' && !pinned) timer = window.setTimeout(close, CLOSE_DELAY);
+    });
+    button.addEventListener('click', () => (pinned ? close() : open(true)));
+    // Choosing an item closes the menu (the item's own handler runs first)
+    list.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button')) setTimeout(close);
+    });
+    menu.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')) {
+        close();
+        button.focus();
+      }
+    });
+    menu.addEventListener('focusout', (e) => {
+      if (!menu.contains(e.relatedTarget as Node | null) && pinned) close();
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!menu.contains(e.target as Node)) close();
+    });
+  }
+}
+setupMenus();
+
+editor.meterSource = (id) => meterContent(editor.getPart(id)!, editor.elementOf(id), sim);
 
 const examplesMenu = $('#examples-menu');
 for (const ex of EXAMPLES) {
