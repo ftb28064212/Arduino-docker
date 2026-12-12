@@ -38,6 +38,8 @@ export interface Point {
 
 export interface WorldPin extends Point {
   name: string;
+  /** The pin does not plug into breadboard holes or other pins (e.g. an upward-facing ICSP header). */
+  noPlug?: boolean;
 }
 
 export const pinKey = (part: string, pin: string) => `${part}:${pin}`;

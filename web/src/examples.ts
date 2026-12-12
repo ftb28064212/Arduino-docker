@@ -92,6 +92,36 @@ void loop() {
     ],
   },
   {
+    name: 'Nano on a breadboard',
+    description: 'An Arduino Nano plugged straight into a breadboard blinks an LED on D2.',
+    code: `// The Nano straddles the breadboard's middle channel, so each of its pins
+// has its own 5-hole strip. D2 is wired to a resistor and an LED.
+const int LED_PIN = 2;
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_PIN, HIGH);
+  delay(500);
+  digitalWrite(LED_PIN, LOW);
+  delay(500);
+}
+`,
+    parts: [
+      { id: 'breadboard1', type: 'breadboard-half', x: 0, y: 0 },
+      { id: 'nano1', type: 'arduino-nano', on: ['12', 'breadboard1', 'd1'] },
+      { id: 'resistor1', type: 'resistor', props: { value: 220 }, on: ['1', 'breadboard1', 'c18'] },
+      { id: 'led1', type: 'led', props: { color: 'green' }, on: ['A', 'breadboard1', 'e24'] },
+    ],
+    wires: [
+      ['breadboard1:a11', 'breadboard1:a18', GREEN],
+      ['breadboard1:a23', 'breadboard1:tn.23', BLACK],
+      ['breadboard1:a12', 'breadboard1:tn.13', BLACK],
+    ],
+  },
+  {
     name: 'Button',
     description: 'Turn an LED on while a pushbutton is pressed (INPUT_PULLUP).',
     code: `// Button: the LED lights up while the button is pressed.

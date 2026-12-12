@@ -150,13 +150,13 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
    The circuit is locked while the simulation runs; stop it to edit again.
 6. **Save.** **Save** (Ctrl+S) stores the project on the server, in the `/data` volume, and **Open** lists saved projects. **File ▾** downloads or imports projects as JSON, and also exports the sketch or the compiled `.hex`. The current project is also autosaved in the browser.
 
-**Examples ▾** contains ready-made circuits: Blink, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino) and Relays & power supply.
+**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino) and Relays & power supply.
 
 ### Components
 
 | Category | Parts |
 |---|---|
-| Boards | Arduino Uno, Arduino Nano (ATmega328P @ 16 MHz) |
+| Boards | Arduino Uno, Arduino Nano (ATmega328P @ 16 MHz). Drop the Nano across the middle channel of a breadboard and its pins plug into the holes; it then moves with the breadboard. |
 | Basic | Breadboard (half / full), resistor, ceramic capacitor (10 pF – 1 µF), electrolytic capacitor (1 µF – 2200 µF, polarized) |
 | Power | 9V battery, AA battery pack (1–4 cells), CR2032 coin cell, bench power supply (1–12 V, adjustable while running, current limit 100 mA – 3 A, live V/A readout) |
 | Semiconductors | Diodes (1N4148, 1N4007, 1N5819 Schottky), Zener diodes (3.3 / 5.1 / 9.1 / 12 V), NPN (2N2222, 2N3904, TIP120 Darlington), PNP (2N3906, TIP125), N-MOSFET (2N7000, IRLZ44N), P-MOSFET (BS250, IRF9540N) |

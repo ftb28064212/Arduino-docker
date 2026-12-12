@@ -339,7 +339,7 @@ export class CircuitEditor {
     view.h = view.el.offsetHeight;
     view.wrap.style.width = `${view.w}px`;
     view.wrap.style.height = `${view.h}px`;
-    view.localPins = (view.el.pinInfo ?? []).map((p: any) => ({ name: p.name, x: p.x, y: p.y }));
+    view.localPins = (view.el.pinInfo ?? []).map((p: any) => ({ name: p.name, x: p.x, y: p.y, noPlug: !!p.noBreadboard || undefined }));
   }
 
   private async remeasure(part: PartData) {
@@ -375,7 +375,7 @@ export class CircuitEditor {
     const pins = view.localPins.map((p) => {
       const dx = p.x - cx;
       const dy = p.y - cy;
-      return { name: p.name, x: part.x + cx + dx * cos - dy * sin, y: part.y + cy + dx * sin + dy * cos };
+      return { name: p.name, x: part.x + cx + dx * cos - dy * sin, y: part.y + cy + dx * sin + dy * cos, noPlug: p.noPlug };
     });
     this.pinCache.set(id, pins);
     return pins;
@@ -399,11 +399,12 @@ export class CircuitEditor {
   private snapPart(part: PartData) {
     if (partDef(part.type).container) return;
     this.pinCache.delete(part.id);
-    const mine = this.pinsOf(part.id);
+    const mine = this.pinsOf(part.id).filter((p) => !p.noPlug);
     let best: { dx: number; dy: number; d: number } | null = null;
     for (const other of this.parts) {
       if (other.id === part.id) continue;
       for (const op of this.pinsOf(other.id)) {
+        if (op.noPlug) continue;
         for (const p of mine) {
           const dx = op.x - p.x;
           const dy = op.y - p.y;

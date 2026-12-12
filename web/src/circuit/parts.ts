@@ -105,10 +105,9 @@ export const PARTS: PartDef[] = [
     label: 'Arduino Nano',
     category: 'Boards',
     tag: 'wokwi-arduino-nano',
-    description: 'Compact ATmega328P board, breadboard friendly.',
+    description: 'Compact ATmega328P board. Drop it across the middle of a breadboard and its pins plug into the holes.',
     defaults: {},
     board: { fqbn: 'arduino:avr:nano' },
-    container: true,
     internal: () => [
       ['GND.1', 'GND.2', 'GND.3'],
       ['5V', '5V.2'],

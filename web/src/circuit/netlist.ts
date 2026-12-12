@@ -45,6 +45,7 @@ export function findPluggedPins(
   const pairs: [string, string][] = [];
   for (const part of parts) {
     for (const pin of pinsOf(part.id)) {
+      if (pin.noPlug) continue;
       const gx = Math.floor(pin.x / cell);
       const gy = Math.floor(pin.y / cell);
       for (let dx = -1; dx <= 1; dx++) {
