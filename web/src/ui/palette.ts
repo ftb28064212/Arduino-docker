@@ -3,6 +3,19 @@ import { createPartElement, PARTS, type PartDef } from '../circuit/parts';
 const PREVIEW_W = 84;
 const PREVIEW_H = 52;
 const CATEGORIES: PartDef['category'][] = ['Boards', 'Basic', 'Power', 'Input', 'Output', 'Sensors', 'Displays', 'Motors', 'Semiconductors', 'ICs', 'Relays'];
+/** Sections open the first time the app is used; afterwards the user's choice is remembered. */
+const OPEN_BY_DEFAULT = ['Boards', 'Basic'];
+const STORAGE_KEY = 'palette-open-sections';
+
+function loadOpenSections(): Set<string> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    if (Array.isArray(saved)) return new Set(saved);
+  } catch {
+    // ignore unreadable settings
+  }
+  return new Set(OPEN_BY_DEFAULT);
+}
 
 /** Component palette: drag a tile onto the canvas (or click it) to add a part. */
 export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): { setBoardPresent(present: boolean): void } {
@@ -16,9 +29,57 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
 
   const tiles: { def: PartDef; tile: HTMLElement }[] = [];
   const sections = new Map<string, HTMLElement>();
+  const open = loadOpenSections();
+  const saveOpen = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...open]));
+    } catch {
+      // storage full or disabled: the choice just isn't remembered
+    }
+  };
+  const setOpen = (cat: string, isOpen: boolean) => {
+    const section = sections.get(cat)!;
+    section.classList.toggle('collapsed', !isOpen);
+    section.querySelector('h3')!.setAttribute('aria-expanded', String(isOpen));
+  };
+
+  // Expand / collapse all
+  const bar = document.createElement('div');
+  bar.className = 'palette-bar';
+  bar.innerHTML = `<button type="button" data-all="open">Expand all</button><button type="button" data-all="close">Collapse all</button>`;
+  bar.addEventListener('click', (e) => {
+    const which = (e.target as HTMLElement).closest('button')?.dataset.all;
+    if (!which) return;
+    for (const cat of CATEGORIES) {
+      if (which === 'open') open.add(cat);
+      else open.delete(cat);
+      setOpen(cat, which === 'open');
+    }
+    saveOpen();
+  });
+  list.appendChild(bar);
+
   for (const cat of CATEGORIES) {
     const section = document.createElement('section');
-    section.innerHTML = `<h3>${cat}</h3><div class="tiles"></div>`;
+    section.dataset.category = cat;
+    section.innerHTML = `<h3 role="button" tabindex="0"><span class="chevron">▸</span><span class="name"></span><span class="count"></span></h3><div class="tiles"></div>`;
+    section.querySelector('.name')!.textContent = cat;
+    const header = section.querySelector('h3')!;
+    const toggle = () => {
+      if (search.value.trim()) return; // while searching every matching section is shown
+      const isOpen = !open.has(cat);
+      if (isOpen) open.add(cat);
+      else open.delete(cat);
+      setOpen(cat, isOpen);
+      saveOpen();
+    };
+    header.addEventListener('click', toggle);
+    header.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggle();
+      }
+    });
     sections.set(cat, section);
     list.appendChild(section);
   }
@@ -48,15 +109,26 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
     sections.get(def.category)!.querySelector('.tiles')!.appendChild(tile);
     tiles.push({ def, tile });
   }
+  for (const [cat, section] of sections) {
+    section.querySelector('.count')!.textContent = String(section.querySelectorAll('.tile').length);
+    setOpen(cat, open.has(cat));
+  }
 
-  async function fitPreview(el: HTMLElement, inner: HTMLElement) {
+  // Tiles in collapsed sections have no size yet: fit each preview whenever its part gets one
+  const fitObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) fit(entry.target as HTMLElement);
+  });
+  function fit(el: HTMLElement) {
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    if (!w || !h) return;
+    const s = Math.min(PREVIEW_W / w, PREVIEW_H / h, 1.3);
+    (el.parentElement as HTMLElement).style.transform = `translate(${(PREVIEW_W - w * s) / 2}px, ${(PREVIEW_H - h * s) / 2}px) scale(${s})`;
+  }
+  async function fitPreview(el: HTMLElement, _inner: HTMLElement) {
     await (el as any).updateComplete;
-    requestAnimationFrame(() => {
-      const w = el.offsetWidth || 1;
-      const h = el.offsetHeight || 1;
-      const s = Math.min(PREVIEW_W / w, PREVIEW_H / h, 1.3);
-      inner.style.transform = `translate(${(PREVIEW_W - w * s) / 2}px, ${(PREVIEW_H - h * s) / 2}px) scale(${s})`;
-    });
+    fitObserver.observe(el);
+    requestAnimationFrame(() => fit(el));
   }
 
   search.addEventListener('input', () => {
@@ -65,10 +137,14 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
       const match = !q || def.label.toLowerCase().includes(q) || def.description.toLowerCase().includes(q);
       tile.style.display = match ? '' : 'none';
     }
-    for (const section of sections.values()) {
+    for (const [cat, section] of sections) {
       const any = [...section.querySelectorAll<HTMLElement>('.tile')].some((t) => t.style.display !== 'none');
       section.style.display = any ? '' : 'none';
+      // Show the matches even in collapsed sections; restore the user's layout when the search is cleared
+      setOpen(cat, q ? true : open.has(cat));
     }
+    bar.style.display = q ? 'none' : '';
+    list.classList.toggle('searching', !!q);
   });
 
   return {

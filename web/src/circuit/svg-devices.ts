@@ -249,7 +249,90 @@ export class Mfrc522Element extends SvgPart {
   }
 }
 
+/**
+ * Stepper motor: the wokwi NEMA 17 graphic with an optional arm on the shaft
+ * (and a scale on the face) so the shaft position can be read at a glance.
+ */
+export class StepperMotorElement extends HTMLElement {
+  readonly motor = document.createElement('wokwi-stepper-motor') as any;
+  private overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  private _props: Record<string, any> = {};
+  private _angle = 0;
+  /** Shaft centre in px (half of the 42.3 mm frame). */
+  static readonly CX = (42.3 / 2) * 3.78;
+
+  constructor() {
+    super();
+    this.motor.size = 17;
+    this.motor.style.display = 'block';
+    this.overlay.setAttribute('width', '164');
+    this.overlay.setAttribute('height', '164');
+    this.overlay.style.cssText = 'position:absolute;left:0;top:0;overflow:visible;pointer-events:none';
+  }
+  get updateComplete() {
+    return this.motor.updateComplete;
+  }
+  get pinInfo() {
+    return this.motor.pinInfo;
+  }
+  connectedCallback() {
+    if (this.motor.parentNode !== this) {
+      this.style.display = 'block';
+      this.style.position = 'relative';
+      this.append(this.motor, this.overlay);
+      this.draw();
+    }
+  }
+  get props() {
+    return this._props;
+  }
+  set props(p: Record<string, any>) {
+    this._props = { ...p };
+    this.draw();
+  }
+  set angle(a: number) {
+    this._angle = a;
+    this.motor.angle = a;
+    this.overlay.querySelector('.arm')?.setAttribute('transform', `rotate(${a.toFixed(2)} ${StepperMotorElement.CX} ${StepperMotorElement.CX})`);
+  }
+  get angle() {
+    return this._angle;
+  }
+  set value(v: string) {
+    this.motor.value = v;
+  }
+  set units(u: string) {
+    this.motor.units = u;
+  }
+  private draw() {
+    const c = StepperMotorElement.CX;
+    const kind = this._props.attachment ?? 'arm';
+    this.motor.arrow = kind === 'arrow' ? '#e53935' : '';
+    if (kind !== 'arm') {
+      this.overlay.innerHTML = '';
+      return;
+    }
+    // Scale: a tick every 30°, longer ones every 90°
+    let ticks = '';
+    for (let deg = 0; deg < 360; deg += 30) {
+      const long = deg % 90 === 0;
+      const r1 = long ? 64 : 67;
+      const a = (deg * Math.PI) / 180;
+      ticks += `<line x1="${c + Math.sin(a) * r1}" y1="${c - Math.cos(a) * r1}" x2="${c + Math.sin(a) * 72}" y2="${c - Math.cos(a) * 72}" stroke="#37474f" stroke-width="${long ? 2 : 1.2}" stroke-linecap="round"/>`;
+    }
+    this.overlay.innerHTML = `${ticks}
+      <g class="arm" transform="rotate(${this._angle} ${c} ${c})">
+        <path d="M${c - 8} ${c + 14} L${c - 5} ${c - 56} L${c} ${c - 66} L${c + 5} ${c - 56} L${c + 8} ${c + 14} Z"
+          fill="#eceff1" stroke="#546e7a" stroke-width="1.2" stroke-linejoin="round" opacity="0.95"/>
+        <path d="M${c - 5} ${c - 56} L${c} ${c - 66} L${c + 5} ${c - 56} Z" fill="#e53935"/>
+        <circle cx="${c}" cy="${c}" r="10" fill="#b0bec5" stroke="#546e7a" stroke-width="1.2"/>
+        <circle cx="${c}" cy="${c}" r="2.6" fill="#455a64"/>
+      </g>`;
+  }
+}
+
 define('sim-ldr', PhotoresistorElement);
+define('sim-stepper', StepperMotorElement);
 define('sim-dc-motor', DcMotorElement);
 define('sim-dip', DipElement);
 define('sim-a4988', A4988Element);
