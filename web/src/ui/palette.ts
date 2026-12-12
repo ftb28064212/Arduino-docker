@@ -5,7 +5,7 @@ const PREVIEW_H = 52;
 const CATEGORIES: PartDef['category'][] = ['Boards', 'Basic', 'Power', 'Input', 'Output', 'Semiconductors', 'Relays', 'Sensors', 'Displays'];
 
 /** Component palette: drag a tile onto the canvas (or click it) to add a part. */
-export function buildPalette(root: HTMLElement, onAdd: (type: string) => void) {
+export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): { setBoardPresent(present: boolean): void } {
   const search = document.createElement('input');
   search.type = 'search';
   search.placeholder = 'Search components…';
@@ -70,4 +70,16 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void) {
       section.style.display = any ? '' : 'none';
     }
   });
+
+  return {
+    /** While the circuit has an Arduino, board tiles are greyed out and can't be dragged. */
+    setBoardPresent(present: boolean) {
+      for (const { def, tile } of tiles) {
+        if (!def.board) continue;
+        tile.classList.toggle('blocked', present);
+        tile.draggable = !present;
+        tile.title = present ? 'Only one Arduino per circuit. Delete the current board to use this one.' : def.description;
+      }
+    },
+  };
 }

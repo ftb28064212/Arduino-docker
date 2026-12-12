@@ -81,6 +81,8 @@ main { flex: 1; display: flex; min-height: 0; }
   display: flex; flex-direction: column; align-items: center; gap: 3px; background: #fff; user-select: none;
 }
 .tile:hover { border-color: var(--accent); box-shadow: 0 1px 4px rgba(0,129,132,.18); }
+.tile.blocked { opacity: .45; cursor: not-allowed; }
+.tile.blocked:hover { border-color: var(--border, #dde1e5); box-shadow: none; }
 .tile span { font-size: 11.5px; text-align: center; line-height: 1.2; }
 .tile .preview { width: 84px; height: 52px; position: relative; overflow: hidden; pointer-events: none; }
 .tile .preview-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; line-height: 0; width: max-content; }

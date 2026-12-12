@@ -38,6 +38,8 @@ export const WIRE_COLORS = ['#2e7d32', '#d32f2f', '#212121', '#1565c0', '#f9a825
 export interface EditorEvents {
   change(): void;
   select(sel: Selection): void;
+  /** Tell the user why something they tried was not done. */
+  notice(text: string): void;
 }
 
 export class CircuitEditor {
@@ -86,6 +88,11 @@ export class CircuitEditor {
 
   // ---------------------------------------------------------------- model
 
+  /** The circuit's Arduino board, if it has one. */
+  boardPart(): PartData | undefined {
+    return this.parts.find((p) => partDef(p.type).board);
+  }
+
   async load(project: Pick<ProjectData, 'parts' | 'wires'>) {
     for (const v of this.views.values()) v.wrap.remove();
     this.views.clear();
@@ -98,6 +105,13 @@ export class CircuitEditor {
     this.renderWires();
     this.queueOccupancy();
     this.events.select(null);
+    // Older projects may hold several boards: keep them, but say which one runs
+    const boards = this.parts.filter((p) => partDef(p.type).board);
+    if (boards.length > 1) {
+      this.events.notice(
+        `This circuit has ${boards.length} Arduino boards, but only one is allowed: ${boards[0].id} is the one simulated. Delete the others.`,
+      );
+    }
   }
 
   /** Load a circuit described by an example (parts may be anchored onto other parts' pins). */
@@ -180,8 +194,16 @@ export class CircuitEditor {
   /** Add a part centered on world point (x, y). */
   async addPart(type: string, at: Point, props: Record<string, any> = {}) {
     if (this.running) return;
-    this.checkpoint();
     const def = partDef(type);
+    // Only one board is simulated, so a circuit may hold only one Arduino
+    const board = def.board && this.boardPart();
+    if (board) {
+      this.events.notice(
+        `Only one Arduino per circuit: this one already has ${partDef(board.type).label} (${board.id}). Delete it first to use a different board.`,
+      );
+      return;
+    }
+    this.checkpoint();
     const part: PartData = { id: this.nextId(type), type, x: at.x, y: at.y, rotate: 0, props: { ...def.defaults, ...props } };
     this.parts.push(part);
     const view = await this.createView(part);

@@ -36,12 +36,21 @@ document.querySelectorAll<HTMLElement>('.console .tab').forEach((t) => (t.onclic
 
 // ------------------------------------------------------------------ editors
 
+let palette: ReturnType<typeof buildPalette> | undefined;
+/** Grey out the board tiles while the circuit already has an Arduino. */
+const refreshPalette = () => palette?.setBoardPresent(!!editor.boardPart());
+
 const editor = new CircuitEditor($('#canvas'), {
   change: () => {
     scheduleAutosave();
     updateBoardLabel();
+    refreshPalette();
   },
-  select: (sel) => inspector.render(sel),
+  select: (sel) => {
+    inspector.render(sel);
+    refreshPalette(); // also fires when a project or example is loaded
+  },
+  notice: (text) => flash(text),
 });
 
 const inspector = new Inspector($('#inspector'), editor, {
@@ -63,7 +72,8 @@ const serial = new SerialMonitor($('#serial'), (text) => {
   return true;
 });
 
-buildPalette($('#palette'), (type) => editor.addPart(type, editor.viewCenter()));
+palette = buildPalette($('#palette'), (type) => editor.addPart(type, editor.viewCenter()));
+refreshPalette();
 
 // ------------------------------------------------------------------ project
 
@@ -460,6 +470,7 @@ $('#btn-code').onclick = () => {
 }
 
 function flash(text: string) {
+  document.querySelectorAll('.flash').forEach((old) => old.remove()); // newest notice replaces the last
   const el = document.createElement('div');
   el.className = 'flash';
   el.textContent = text;

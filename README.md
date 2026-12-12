@@ -235,6 +235,6 @@ Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`) and `ARDUINO_LIBRARIES`
 
 ## Limitations
 
-- Only one board is simulated (the first Uno/Nano in the circuit). I²C and SPI buses exist on the MCU, but no I²C or SPI parts are modelled yet, so sketches using `Wire` see no devices.
+- A circuit holds one Arduino (Uno or Nano). While it has one, the board tiles in the palette are greyed out; delete the board to switch to the other kind. Projects saved before this rule that contain several boards still open, and the first board is the one simulated. I²C and SPI buses exist on the MCU, but no I²C or SPI parts are modelled yet, so sketches using `Wire` see no devices.
 - Transistor and diode models are simplified (piecewise linear), which is right for switching and biasing but not for analog amplifier design. There are no inductors, motors or AC sources yet.
 - The server compiles code submitted by whoever can reach it. Run it on a trusted network, or put authentication in front of it, before exposing it to the internet.
