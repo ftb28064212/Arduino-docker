@@ -122,7 +122,7 @@ void loop() {
     wires: [
       ['breadboard1:a11', 'breadboard1:a18', GREEN],
       ['breadboard1:a23', 'breadboard1:tn.23', BLACK],
-      ['breadboard1:a12', 'breadboard1:tn.13', BLACK],
+      ['breadboard1:a12', 'breadboard1:tn.13', BLACK, [[120, 33.6], [129.6, 33.6]]],
     ],
   },
   {
@@ -449,8 +449,8 @@ void loop() {}
       ['r1:2', 'c1:+', YELLOW, [[310, -21]]],
       ['r1:2', 'r2:1', YELLOW],
       ['r2:2', 'led1:A', YELLOW, [[430, -21]]],
-      ['led1:C', 'bat1:-', BLACK, [[420, 120], [80, 120], [80, -30.4]]],
-      ['c1:-', 'bat1:-', BLACK, [[300.4, 120], [80, 120], [80, -30.4]]],
+      ['led1:C', 'bat1:-', BLACK, [[420, 120], [80, 120], [80, -20.8]]],
+      ['c1:-', 'bat1:-', BLACK, [[300.4, 120], [80, 120], [80, -20.8]]],
     ],
   },
   {
@@ -1270,7 +1270,7 @@ void loop() {
         ['breadboard1:e9', 'breadboard1:bn.9', BLACK],
         ['breadboard1:j8', 'uno1:11', RED, lane(h('j8'), u('11'), 200)],
         ['breadboard1:j10', 'uno1:10', GREEN],
-        ['breadboard1:j11', 'uno1:9', BLUE],
+        ['breadboard1:j11', 'uno1:9', BLUE, [[110.4, 200], [110.3, 200]]],
         ['uno1:GND.1', 'breadboard1:bn.7', BLACK, [[u('GND.1')[0], 196], [h('bn.7')[0], 196]]],
         ['uno1:5V', 'breadboard1:bp.1', RED, [[u('5V')[0], 430], [ux - 20, 430], [ux - 20, h('bp.1')[1]]]],
         ...pots.flatMap((c, i): Wire[] => [
@@ -1429,9 +1429,9 @@ void loop() {
         ['sevseg1:F', 'breadboard1:a7', ORANGE, top('F', 7, -106)],
         ['sevseg1:B', 'breadboard1:a14', ORANGE, top('B', 14, -98)],
         ['sevseg1:A', 'breadboard1:a15', ORANGE, top('A', 15, -106)],
-        ['uno1:12', 'breadboard1:j4', BLUE],
+        ['uno1:12', 'breadboard1:j4', BLUE, [[46.8, 200], [43.2, 200]]],
         ['breadboard1:j2', 'breadboard1:bn.2', BLACK],
-        ['uno1:GND.1', 'breadboard1:bn.3', BLACK],
+        ['uno1:GND.1', 'breadboard1:bn.3', BLACK, [[27.8, 195], [33.6, 195]]],
         ['breadboard1:bn.1', 'breadboard1:tn.1', BLACK, [[-8, h('bn.1')[1]], [-8, h('tn.1')[1]]]],
       ],
     };
