@@ -78,7 +78,8 @@ export interface PartDef {
   label: string;
   category:
     | 'Boards'
-    | 'Basic'
+    | 'Breadboards'
+    | 'Passive'
     | 'Power'
     | 'Semiconductors'
     | 'ICs'
@@ -148,7 +149,7 @@ export const PARTS: PartDef[] = [
   {
     type: 'breadboard-half',
     label: 'Breadboard (half)',
-    category: 'Basic',
+    category: 'Breadboards',
     tag: 'sim-breadboard',
     description: '30 columns with power rails. Legs dropped on holes connect automatically. Breadboards snap together edge to edge and then move as one; hold Shift while dragging, or click Un-snap, to separate one.',
     defaults: {},
@@ -161,7 +162,7 @@ export const PARTS: PartDef[] = [
   {
     type: 'breadboard-full',
     label: 'Breadboard (full)',
-    category: 'Basic',
+    category: 'Breadboards',
     tag: 'sim-breadboard',
     description: '63 columns with power rails. Breadboards snap together edge to edge and then move as one; hold Shift while dragging, or click Un-snap, to separate one.',
     defaults: {},
@@ -174,7 +175,7 @@ export const PARTS: PartDef[] = [
   {
     type: 'resistor',
     label: 'Resistor',
-    category: 'Basic',
+    category: 'Passive',
     tag: 'wokwi-resistor',
     description: 'Limits current. Use 220 Ω with LEDs, 10 kΩ as pull-up/down.',
     defaults: { value: 220 },
@@ -423,7 +424,7 @@ const ANALOG_PARTS: PartDef[] = [
   {
     type: 'capacitor',
     label: 'Capacitor (ceramic)',
-    category: 'Basic',
+    category: 'Passive',
     tag: 'sim-capacitor',
     description: 'Non-polarized capacitor. Stores charge; use for filtering and RC timing.',
     defaults: { value: 1e-7 },
@@ -434,7 +435,7 @@ const ANALOG_PARTS: PartDef[] = [
   {
     type: 'capacitor-electrolytic',
     label: 'Capacitor (electrolytic)',
-    category: 'Basic',
+    category: 'Passive',
     tag: 'sim-electrolytic',
     description: 'Polarized capacitor for large values. The striped leg (−) goes to the lower voltage.',
     defaults: { value: 1e-4, rating: 16 },

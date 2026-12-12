@@ -2,15 +2,20 @@ import { createPartElement, PARTS, type PartDef } from '../circuit/parts';
 
 const PREVIEW_W = 84;
 const PREVIEW_H = 52;
-const CATEGORIES: PartDef['category'][] = ['Boards', 'Basic', 'Power', 'Input', 'Output', 'Sensors', 'Displays', 'Motors', 'Semiconductors', 'ICs', 'Relays'];
+const CATEGORIES: PartDef['category'][] = ['Boards', 'Breadboards', 'Passive', 'Power', 'Input', 'Output', 'Sensors', 'Displays', 'Motors', 'Semiconductors', 'ICs', 'Relays'];
 /** Sections open the first time the app is used; afterwards the user's choice is remembered. */
-const OPEN_BY_DEFAULT = ['Boards', 'Basic'];
+const OPEN_BY_DEFAULT = ['Boards', 'Breadboards', 'Passive'];
 const STORAGE_KEY = 'palette-open-sections';
 
 function loadOpenSections(): Set<string> {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-    if (Array.isArray(saved)) return new Set(saved);
+    if (Array.isArray(saved)) {
+      const open = new Set<string>(saved);
+      // 'Basic' was split into 'Breadboards' and 'Passive': keep an open section open
+      if (open.delete('Basic')) open.add('Breadboards').add('Passive');
+      return open;
+    }
   } catch {
     // ignore unreadable settings
   }

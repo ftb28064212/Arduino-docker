@@ -20,6 +20,10 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 | **Voltage probe:** hover over any pin while simulating to read its voltage. | **No Arduino needed:** a battery charges a capacitor, and the LED fades out as it discharges. |
 | ![An Arduino Nano plugged into a breadboard, blinking an LED](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/nano-breadboard.png) | ![Three breadboards snapped together, with the Un-snap button in the selected board's panel](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/breadboards-snapped.png) |
 | **Nano on a breadboard:** the Nano's pins plug straight into the holes. | **Snapped breadboards:** boards lock together and move as one; **Un-snap** separates one, keeping its parts and wires. |
+| ![A DC motor with a fan spun by a TA6586 motor driver](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dc-motor.png) | ![A stepper motor with a position arm, driven by an A4988](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stepper-arm.png) |
+| **DC motor:** a TA6586 H-bridge speeds a motor up with PWM; the fan shows direction and speed. | **Stepper motor:** an A4988 driver turns the motor; the arm and scale show its position. |
+| ![A WS2812 LED strip showing a rainbow](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ws2812-strip.png) | ![An RC522 RFID reader with a card on it, and the UID in the Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/rfid.png) |
+| **RGB LED strip:** 16 WS2812 LEDs driven by the Adafruit NeoPixel library. | **RFID reader:** the MFRC522 library reads the card's UID. |
 | ![The Examples menu](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) | |
 | **Examples:** ready-made circuits to start from. | |
 
@@ -164,7 +168,8 @@ These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC52
 | Category | Parts |
 |---|---|
 | Boards | Arduino Uno, Arduino Nano (ATmega328P @ 16 MHz). Drop the Nano across the middle channel of a breadboard and its pins plug into the holes; it then moves with the breadboard. |
-| Basic | Breadboard (half / full), resistor, ceramic capacitor (10 pF – 1 µF), electrolytic capacitor (1 µF – 2200 µF, polarized) |
+| Breadboards | Half and full size, with power rails. They snap together edge to edge. |
+| Passive | Resistor, ceramic capacitor (10 pF – 1 µF), electrolytic capacitor (1 µF – 2200 µF, polarized) |
 | Power | 9V battery, AA battery pack (1–4 cells), CR2032 coin cell, bench power supply (1–12 V, adjustable while running, current limit 100 mA – 3 A, live V/A readout) |
 | Semiconductors | Diodes (1N4148, 1N4007, 1N5819 Schottky), Zener diodes (3.3 / 5.1 / 9.1 / 12 V), NPN (2N2222, 2N3904, TIP120 Darlington), PNP (2N3906, TIP125), N-MOSFET (2N7000, IRLZ44N), P-MOSFET (BS250, IRF9540N) |
 | ICs | All three straddle a breadboard's middle channel. **555 timer:** makes pulses without a microcontroller, such as blinking an LED or making a tone (astable), a timed one-shot delay (monostable) or PWM. **74HC595 shift register:** adds 8 outputs (LEDs, 7-segment digits) using 3 Arduino pins; chips can be chained for more. **TA6586 H-bridge:** runs a DC motor forwards and backwards from two pins, with PWM for speed, brake and coast. |
