@@ -216,9 +216,10 @@ void loop() {
       ...ledOnPin('10', 'yellow', YELLOW).parts,
     ],
     wires: [
-      ['pot1:SIG', 'uno1:A0', GREEN, [[239, 300], [208, 300]]],
-      ['pot1:GND', 'uno1:GND.2', BLACK, [[229, 310], [169.5, 310]]],
-      ['pot1:VCC', 'uno1:5V', RED, [[249, 345], [150, 345], [150, 205], [160, 205]]],
+      // The pot's pins are on its bottom edge: its wires go down, round its left side and up.
+      ['pot1:GND', 'uno1:GND.2', BLACK, [[229, 344], [192, 344], [192, 235], [169.5, 235]]],
+      ['pot1:SIG', 'uno1:A0', GREEN, [[239, 352], [184, 352], [184, 225], [208, 225]]],
+      ['pot1:VCC', 'uno1:5V', RED, [[249, 360], [176, 360], [176, 245], [160, 245]]],
       ...ledOnPin('10', 'yellow', YELLOW).wires,
     ],
   },
@@ -248,10 +249,11 @@ void loop() {
     wires: [
       ['servo1:GND', 'uno1:GND.1', BLACK, [[115.5, -70]]],
       ['servo1:PWM', 'uno1:9', ORANGE, [[163, -51]]],
-      ['servo1:V+', 'uno1:5V', RED, [[340, -60.5], [340, 250], [160, 250]]],
-      ['pot1:SIG', 'uno1:A0', GREEN, [[239, 300], [208, 300]]],
-      ['pot1:GND', 'uno1:GND.2', BLACK, [[229, 310], [169.5, 310]]],
-      ['pot1:VCC', 'uno1:5V', RED, [[249, 345], [150, 345], [150, 205], [160, 205]]],
+      ['servo1:V+', 'uno1:5V', RED, [[340, -60.5], [340, 370], [160, 370]]],
+      // The pot's pins are on its bottom edge: its wires go down, round its left side and up.
+      ['pot1:GND', 'uno1:GND.2', BLACK, [[229, 344], [192, 344], [192, 235], [169.5, 235]]],
+      ['pot1:SIG', 'uno1:A0', GREEN, [[239, 352], [184, 352], [184, 225], [208, 225]]],
+      ['pot1:VCC', 'uno1:5V', RED, [[249, 360], [176, 360], [176, 245], [160, 245]]],
     ],
   },
   {
@@ -557,8 +559,8 @@ void loop() {
       { id: 'psu1', type: 'power-supply', props: { voltage: 6, currentLimit: 1 }, x: 480, y: 120 },
     ],
     wires: [
-      ['uno1:6', 'ic1:BI', ORANGE, [[198.5, -30], [280, -30], [280, 125], [309.6, 125]]],
-      ['uno1:5', 'ic1:FI', YELLOW, [[208, -20], [270, -20], [270, 135], [319.2, 135]]],
+      ['uno1:6', 'ic1:BI', ORANGE, [[198.5, -30], [294, -30], [294, 125], [309.6, 125]]],
+      ['uno1:5', 'ic1:FI', YELLOW, [[208, -20], [286, -20], [286, 135], [319.2, 135]]],
       ['ic1:FO', 'motor1:+', BLUE, [[338.4, 60], [449.6, 60]]],
       ['ic1:BO.2', 'motor1:-', GREEN, [[309.6, 52], [430.4, 52]]],
       ['psu1:+', 'ic1:VCC', RED, [[530.4, 160], [338.4, 160]]],
@@ -1557,13 +1559,14 @@ function variant(
 
 /** A potentiometer below the Uno, wired to 5V, GND and an analog pin. */
 const knob = (id = 'pot1', x = 200, y = 260, analog = 'A0') => {
-  const py = y + 68.5; // pin row
+  // The pins are on the pot's bottom edge, so its wires go down, round its left side and up
+  // to the Uno's lower header, clear of the knob.
   return {
     parts: [{ id, type: 'potentiometer', x, y }] as ExamplePart[],
     wires: [
-      [`${id}:SIG`, `uno1:${analog}`, GREEN, [[x + 39, py - 28.5], [unoPin(0, 0, analog)[0], py - 28.5]]],
-      [`${id}:GND`, 'uno1:GND.2', BLACK, [[x + 29, py - 18.5], [169.5, py - 18.5]]],
-      [`${id}:VCC`, 'uno1:5V', RED, [[x + 49, py + 16.5], [150, py + 16.5], [150, 205], [160, 205]]],
+      [`${id}:GND`, 'uno1:GND.2', BLACK, [[x + 29, y + 84], [x - 8, y + 84], [x - 8, 235], [169.5, 235]]],
+      [`${id}:SIG`, `uno1:${analog}`, GREEN, [[x + 39, y + 92], [x - 16, y + 92], [x - 16, 225], [unoPin(0, 0, analog)[0], 225]]],
+      [`${id}:VCC`, 'uno1:5V', RED, [[x + 49, y + 100], [x - 24, y + 100], [x - 24, 245], [160, 245]]],
     ] as Wire[],
   };
 };
