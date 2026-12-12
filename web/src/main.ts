@@ -330,9 +330,11 @@ function setupMenus() {
       if (e.pointerType === 'mouse' && !pinned) timer = window.setTimeout(close, CLOSE_DELAY);
     });
     button.addEventListener('click', () => (pinned ? close() : open(true)));
-    // Choosing an item closes the menu (the item's own handler runs first)
+    // Choosing an item closes the menu (the item's own handler runs first). A button marked
+    // data-keep-open, such as a component in the Examples menu, only changes what the menu shows.
     list.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('button')) setTimeout(close);
+      const b = (e.target as HTMLElement).closest('button');
+      if (b && !b.hasAttribute('data-keep-open')) setTimeout(close);
     });
     menu.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && menu.classList.contains('open')) {
@@ -413,6 +415,7 @@ function buildExamplesMenu() {
     });
     gb.addEventListener('pointerleave', () => clearTimeout(hoverTimer));
     gb.addEventListener('focus', () => show(i));
+    gb.dataset.keepOpen = '';
     gb.addEventListener('click', () => show(i));
     groupButtons.push(gb);
     groupList.appendChild(gb);

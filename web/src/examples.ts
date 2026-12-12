@@ -2202,7 +2202,7 @@ void setup() {
 }
 
 void loop() {
-  // Centre is about 512; HORZ is high to the left, VERT high when pushed up
+  // Center is about 512; HORZ is high to the left, VERT high when pushed up
   x -= (analogRead(A1) - 512) / 200.0;
   y -= (analogRead(A0) - 512) / 200.0;
   x = constrain(x, 0, 127);
