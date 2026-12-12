@@ -45,6 +45,8 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 .toolbar .group { display: flex; gap: 4px; align-items: center; }
 /* Labels are longer in some languages: keep each button on one line and let the name field give way */
 .toolbar button { white-space: nowrap; }
+/* ...but not the items inside drop-down menus, whose descriptions wrap */
+.toolbar .menu-list button { white-space: normal; }
 .brand { font-weight: 700; letter-spacing: 0.2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .logo { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--accent); font-size: 18px; }
 .project-name { background: transparent; color: #fff; border: 1px solid transparent; width: 180px; flex: 0 1 180px; min-width: 70px; }
