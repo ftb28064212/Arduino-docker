@@ -10,6 +10,10 @@ const SNAP_DISTANCE = 8;
 const BOARD_SNAP_DISTANCE = 24;
 const isBreadboard = (p: PartData) => p.type.startsWith('breadboard');
 const GRID = 4.8;
+/** How far off 0°, 45°, 90°, … a wire segment may be and still snap to that angle. */
+const ANGLE_SNAP = (7 * Math.PI) / 180;
+/** Offset across a segment that still counts as straight, for a segment `along` long. */
+const alignTolerance = (along: number) => Math.max(GRID * 0.75, along * Math.tan(ANGLE_SNAP));
 
 export type Selection = { kind: 'part'; id: string } | { kind: 'wire'; id: string } | null;
 
@@ -67,6 +71,7 @@ export class CircuitEditor {
   private drag: DragState | null = null;
   private drawing: { from: PinRef; points: [number, number][] } | null = null;
   private mouse: Point = { x: 0, y: 0 };
+  private shiftHeld = false;
   private hoverPin: { part: string; pin: WorldPin } | null = null;
   private undoStack: string[] = [];
   private redoStack: string[] = [];
@@ -795,7 +800,9 @@ export class CircuitEditor {
     this.checkpoint();
     let i = 1;
     while (this.wires.some((w) => w.id === `w${i}`)) i++;
-    const wire: WireData = { id: `w${i}`, from: d.from, to, points: d.points, color: this.defaultWireColor(d.from, to) };
+    const a = this.pinPos(d.from), b = this.pinPos(to);
+    const points = a && b ? this.alignedToEnd(d.points, a, b) : d.points;
+    const wire: WireData = { id: `w${i}`, from: d.from, to, points, color: this.defaultWireColor(d.from, to) };
     this.wires.push(wire);
     this.drawing = null;
     this.select({ kind: 'wire', id: wire.id });
@@ -870,7 +877,9 @@ export class CircuitEditor {
     if (this.drawing) {
       const start = this.pinPos(this.drawing.from);
       if (start) {
-        const pts = [start, ...this.drawing.points.map(([x, y]) => ({ x, y })), this.hoverPin?.pin ?? this.constrained(this.mouse)];
+        const end = this.hoverPin?.pin;
+        const bends = end ? this.alignedToEnd(this.drawing.points, start, end) : this.drawing.points;
+        const pts = [start, ...bends.map(([x, y]) => ({ x, y })), end ?? this.constrained(this.mouse, this.shiftHeld)];
         const p = document.createElementNS(SVG_NS, 'path');
         p.setAttribute('class', 'wire-draft');
         p.setAttribute('d', this.wirePath(pts));
@@ -888,20 +897,85 @@ export class CircuitEditor {
     this.overlay.replaceChildren(frag);
   }
 
-  /** Snap a bend point to the grid; hold Shift for straight lines. */
-  private constrained(p: Point, shift = false): Point {
+  /** The last fixed point of the wire being drawn: its last bend, or the pin it starts at. */
+  private drawAnchor(): Point | null {
+    if (!this.drawing) return null;
+    const pts = this.drawing.points;
+    return pts.length ? { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] } : this.pinPos(this.drawing.from);
+  }
+
+  /**
+   * Snap a bend point. Pins are not on the grid, so snapping both coordinates to the
+   * grid would leave every segment slightly crooked. Instead a segment that is close to
+   * 0°, 45°, 90°, … from a neighbouring point is set to exactly that angle, measured
+   * from the neighbour's exact position. Anything else snaps to the grid. Holding Shift
+   * always locks the segment from `prev` to the nearest multiple of 45°.
+   */
+  private constrained(p: Point, shift = false, prev: Point | null = this.drawAnchor(), next: Point | null = null): Point {
+    if (shift && prev) return this.snapAngle(p, prev, true) ?? { x: prev.x, y: prev.y };
+    if (prev) {
+      const diag = this.snapAngle(p, prev, false, true);
+      if (diag) return diag;
+    }
     let x = Math.round(p.x / GRID) * GRID;
     let y = Math.round(p.y / GRID) * GRID;
-    if (shift && this.drawing) {
-      const last = this.drawing.points.length
-        ? { x: this.drawing.points[this.drawing.points.length - 1][0], y: this.drawing.points[this.drawing.points.length - 1][1] }
-        : this.pinPos(this.drawing.from);
-      if (last) {
-        if (Math.abs(p.x - last.x) > Math.abs(p.y - last.y)) y = last.y;
-        else x = last.x;
-      }
+    let bestX = Infinity, bestY = Infinity;
+    for (const n of [prev, next]) {
+      if (!n) continue;
+      const dx = Math.abs(p.x - n.x), dy = Math.abs(p.y - n.y);
+      // Line up vertically (same x) or horizontally (same y) with this neighbour
+      if (dx <= alignTolerance(dy) && dx < bestX) { x = n.x; bestX = dx; }
+      if (dy <= alignTolerance(dx) && dy < bestY) { y = n.y; bestY = dy; }
     }
     return { x, y };
+  }
+
+  /**
+   * Put `p` on the nearest 45° ray from `from`, at a whole number of grid steps along
+   * the axis. Unless `force`, only when it is already within ANGLE_SNAP of that ray;
+   * `diagonalOnly` skips the axes, which the caller lines up on its own.
+   */
+  private snapAngle(p: Point, from: Point, force: boolean, diagonalOnly = false): Point | null {
+    const dx = p.x - from.x, dy = p.y - from.y;
+    const len = Math.hypot(dx, dy);
+    if (len < GRID) return null;
+    const step = Math.PI / 4;
+    const k = Math.round(Math.atan2(dy, dx) / step);
+    const off = Math.abs(Math.atan2(dy, dx) - k * step);
+    if (!force && off > ANGLE_SNAP) return null;
+    const ux = Math.round(Math.cos(k * step)), uy = Math.round(Math.sin(k * step));
+    if (diagonalOnly && (ux === 0 || uy === 0)) return null;
+    // Distance along x (or y), so diagonals keep equal steps on both axes
+    const along = ux !== 0 ? Math.abs(dx) : Math.abs(dy);
+    const d = Math.max(1, Math.round(along / GRID)) * GRID;
+    return { x: from.x + ux * d, y: from.y + uy * d };
+  }
+
+  /**
+   * The bends of a wire about to end at `end`: if the last segment is nearly straight,
+   * slide the last bend so it lines up exactly with the pin, as long as that keeps the
+   * segment before it at its angle (sliding a corner along a horizontal keeps it horizontal).
+   */
+  private alignedToEnd(points: [number, number][], start: Point, end: Point): [number, number][] {
+    if (!points.length) return points;
+    const out = points.map(([x, y]) => [x, y] as [number, number]);
+    const last = out[out.length - 1];
+    const before = out.length > 1 ? { x: out[out.length - 2][0], y: out[out.length - 2][1] } : start;
+    const dx = Math.abs(last[0] - end.x), dy = Math.abs(last[1] - end.y);
+    if (dx > 1e-6 && dx <= alignTolerance(dy) && before.x !== last[0]) {
+      if (before.y === last[1]) last[0] = end.x;
+      else if (out.length === 1 || !this.isStraight(before, { x: last[0], y: last[1] })) last[0] = end.x;
+    } else if (dy > 1e-6 && dy <= alignTolerance(dx) && before.y !== last[1]) {
+      if (before.x === last[0]) last[1] = end.y;
+      else if (out.length === 1 || !this.isStraight(before, { x: last[0], y: last[1] })) last[1] = end.y;
+    }
+    return out;
+  }
+
+  /** Whether a segment already runs at an exact multiple of 45°. */
+  private isStraight(a: Point, b: Point) {
+    const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+    return dx < 1e-6 || dy < 1e-6 || Math.abs(dx - dy) < 1e-6;
   }
 
   // ---------------------------------------------------------------- viewport
@@ -1118,6 +1192,7 @@ export class CircuitEditor {
     root.addEventListener('pointermove', (e) => {
       const world = this.toWorld(e.clientX, e.clientY);
       this.mouse = world;
+      this.shiftHeld = e.shiftKey;
       const d = this.drag;
       if (d?.kind === 'pan') {
         this.pan.x = d.px + e.clientX - d.sx;
@@ -1146,8 +1221,10 @@ export class CircuitEditor {
       }
       if (d?.kind === 'wire-point') {
         const w = this.wires.find((w) => w.id === d.wire);
-        if (w) {
-          const p = this.constrained(world);
+        const pts = w && this.wirePoints(w);
+        if (w && pts) {
+          // pts starts with the wire's first pin, so the dragged bend's neighbours are i and i + 2
+          const p = this.constrained(world, e.shiftKey, pts[d.index], pts[d.index + 2]);
           w.points[d.index] = [p.x, p.y];
           d.moved = true;
           this.renderWires();
@@ -1222,7 +1299,7 @@ export class CircuitEditor {
         }
       }
       this.checkpoint();
-      const p = this.constrained(m);
+      const p = this.constrained(m, false, pts[bestIndex], pts[bestIndex + 1]);
       w.points.splice(bestIndex, 0, [p.x, p.y]);
       this.select({ kind: 'wire', id: w.id });
       this.afterChange();
@@ -1254,7 +1331,15 @@ export class CircuitEditor {
     // Turning a knob changes a potentiometer's resistance readout, even while stopped
     root.addEventListener('input', () => this.refreshMeters(true));
 
+    // Redraw the wire preview when Shift's angle lock turns on or off
+    const trackShift = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || this.shiftHeld === e.shiftKey) return;
+      this.shiftHeld = e.shiftKey;
+      if (this.drawing) this.renderOverlay();
+    };
+    window.addEventListener('keyup', trackShift);
     window.addEventListener('keydown', (e) => {
+      trackShift(e);
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, .cm-editor, [contenteditable]')) return;
       const mod = e.ctrlKey || e.metaKey;
