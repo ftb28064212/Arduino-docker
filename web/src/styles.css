@@ -142,6 +142,8 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 .pin-name small { margin-left: 5px; font-weight: 400; color: var(--muted); }
 .pin-mode { color: var(--muted); }
 .pin-value { font-variant-numeric: tabular-nums; }
+.pin-main { display: inline-block; min-width: 3.6em; }
+.pin-extra { color: var(--muted); }
 .pin-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--border); vertical-align: 0; }
 .pin-table tr.high .pin-dot { background: #2e9d48; box-shadow: 0 0 4px #2e9d48; }
 .pin-table tr.low .pin-dot { background: #8a95a1; }

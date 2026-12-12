@@ -25,7 +25,7 @@ interface PinRow {
   high: number;
   edges: number;
   history: number[];
-  el?: { row: HTMLTableRowElement; mode: HTMLElement; value: HTMLElement; dot: HTMLElement; trace: HTMLCanvasElement };
+  el?: { row: HTMLTableRowElement; mode: HTMLElement; main: HTMLElement; extra: HTMLElement; dot: HTMLElement; trace: HTMLCanvasElement };
 }
 
 /** The ATmega328P's pins as an Arduino Uno or Nano names them. */
@@ -143,7 +143,8 @@ export class PinMonitor {
       p.history = [];
       if (!p.el) continue;
       p.el.mode.textContent = '';
-      p.el.value.textContent = '';
+      p.el.main.textContent = '';
+      p.el.extra.textContent = '';
       p.el.row.className = 'idle';
       this.drawTrace(p);
     }
@@ -179,15 +180,20 @@ export class PinMonitor {
       valueCell.className = 'pin-value';
       const dot = document.createElement('span');
       dot.className = 'pin-dot';
-      const value = document.createElement('span');
-      valueCell.append(dot, value);
+      // The main reading (HIGH, LOW, a duty cycle or a voltage) sits in a box of fixed width,
+      // so it always starts at the same place and the frequency after it doesn't move either
+      const main = document.createElement('span');
+      main.className = 'pin-main';
+      const extra = document.createElement('span');
+      extra.className = 'pin-extra';
+      valueCell.append(dot, main, extra);
       const traceCell = row.insertCell();
       const trace = document.createElement('canvas');
       trace.width = 100;
       trace.height = 16;
       trace.className = 'pin-trace';
       traceCell.append(trace);
-      p.el = { row, mode, value, dot, trace };
+      p.el = { row, mode, main, extra, dot, trace };
     }
     this.body.replaceChildren(table);
   }
@@ -218,6 +224,7 @@ export class PinMonitor {
       let duty: number;
       let mode = '';
       let value = '';
+      let extra = '';
       let state = 'idle';
       if (p.port) {
         const pinState = this.ports[p.port].pinState(p.bit!);
@@ -230,9 +237,8 @@ export class PinMonitor {
           if (p.edges >= 4 && duty > 0 && duty < 1) {
             // Changing faster than the window: show it as a PWM signal
             const hz = p.edges / 2 / seconds;
-            // Pad with figure spaces (as wide as a digit) so the text doesn't shift as the duty changes
-            const pct = String(Math.round(duty * 100)).padStart(3, '\u2007');
-            value = `${pct}% · ${hz >= 1000 ? `${(hz / 1000).toFixed(1)} kHz` : `${Math.round(hz)} Hz`}`;
+            value = formatDuty(duty);
+            extra = `· ${hz >= 1000 ? `${(hz / 1000).toFixed(1)} kHz` : `${Math.round(hz)} Hz`}`;
             state = 'pwm';
           } else {
             const high = pinState === PinState.High;
@@ -277,7 +283,8 @@ export class PinMonitor {
         el.mode.textContent = mode;
         el.mode.title = mode;
       }
-      if (el.value.textContent !== value) el.value.textContent = value;
+      if (el.main.textContent !== value) el.main.textContent = value;
+      if (el.extra.textContent !== extra) el.extra.textContent = extra;
       el.row.className = state;
       this.drawTrace(p);
     }
@@ -361,4 +368,15 @@ export class PinMonitor {
 /** Data-space address of each port's PIN register (what an input reads). */
 function pinRegister(port: 'B' | 'C' | 'D'): number {
   return { B: 0x23, C: 0x26, D: 0x29 }[port];
+}
+
+/**
+ * A PWM duty cycle as a percentage. Whole numbers in between, but one decimal near the ends,
+ * so a pin that is still pulsing never reads 0% or 100%: analogWrite(254) is 99.6%, while
+ * analogWrite(255) turns PWM off and the pin reads HIGH.
+ */
+function formatDuty(duty: number): string {
+  const pct = duty * 100;
+  if (pct < 1 || pct > 99) return `${Math.min(99.9, Math.max(0.1, pct)).toFixed(1)}%`;
+  return `${Math.round(pct)}%`;
 }
