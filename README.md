@@ -30,6 +30,8 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 | **OLED display:** an SSD1306 128×64 OLED over I²C, drawn by the Adafruit SSD1306 library. | **Examples:** ready-made circuits to start from. |
 | ![Dark mode: the stepper motor example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png) | ![The interface in Spanish, with the Settings menu open showing dark mode, code panel and language](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png) |
 | **Dark mode:** a mid-grey canvas keeps dark parts and black wires easy to see. | **Settings and languages:** dark mode, the code panel and English / Español / Français. |
+| ![Dragging the analog joystick while two servos follow it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/joystick-servos.png) | ![A 4-digit 7-segment display counting seconds and tenths on a breadboard](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stopwatch-4digit.png) |
+| **Analog joystick:** drag the stick while simulating and two servos follow it in real time. | **4-digit stopwatch:** a multiplexed 4-digit 7-segment display counts seconds and tenths. |
 
 The screenshots live on a separate `screenshots` branch, so cloning the project as shown below does not download them.
 
