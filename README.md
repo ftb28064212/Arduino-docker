@@ -28,6 +28,8 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 | **Oscilloscope & voltmeter:** the scope shows pin 9's PWM and a 1 kHz tone with their frequency and voltages; the voltmeter reads the PWM average. | **Buck & boost converters with meters:** meter windows beside each part show live voltage, current and power. |
 | ![A 128×64 OLED display showing text and a bouncing ball](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oled.png) | ![The Examples menu](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) |
 | **OLED display:** an SSD1306 128×64 OLED over I²C, drawn by the Adafruit SSD1306 library. | **Examples:** ready-made circuits to start from. |
+| ![Dark mode: the stepper motor example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png) | ![The interface in Spanish, with the Settings menu open showing dark mode, code panel and language](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png) |
+| **Dark mode:** a mid-grey canvas keeps dark parts and black wires easy to see. | **Settings and languages:** dark mode, the code panel and English / Español / Français. |
 
 The screenshots live on a separate `screenshots` branch, so cloning the project as shown below does not download them.
 
