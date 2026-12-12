@@ -779,3 +779,148 @@ export const mfrc522Model: ModelFactory = (el, part, ctx) => {
   };
   return model;
 };
+
+// ------------------------------------------------------------------ SSD1306 OLED
+
+/** Parameter bytes that follow each multi-byte SSD1306 command. */
+const SSD1306_PARAMS: Record<number, number> = {
+  0x20: 1, 0x21: 2, 0x22: 2, 0x26: 6, 0x27: 6, 0x29: 5, 0x2a: 5, 0x81: 1, 0x8d: 1,
+  0xa3: 2, 0xa8: 1, 0xd3: 1, 0xd5: 1, 0xd8: 1, 0xd9: 1, 0xda: 1, 0xdb: 1,
+};
+
+/**
+ * SSD1306 128x64 OLED controller on I2C: the command set the Adafruit and
+ * U8g2 libraries use (addressing modes, column/page ranges, contrast, invert,
+ * flips, start line and offset). Scrolling commands are accepted but ignored.
+ */
+export const ssd1306Model: ModelFactory = (el, part, ctx) => {
+  const rails = new Rails(ctx.node('VCC'), ctx.node('GND'), 2.5);
+  const ram = new Uint8Array(1024); // 8 pages x 128 columns, LSB = top pixel
+  const lit = new Uint8Array(128 * 64);
+  let dirty = true;
+  // Controller state (reset values from the datasheet)
+  let displayOn = false, invert = false, allOn = false, remap = false, comDec = false;
+  let contrast = 0x7f, startLine = 0, offset = 0, mode = 2;
+  let col = 0, page = 0, colStart = 0, colEnd = 127, pageStart = 0, pageEnd = 7;
+  // Transaction state
+  let control = true; // the next byte is a control byte
+  let single = false; // Co = 1: one byte, then another control byte
+  let isData = false;
+  let cmd: number[] = [];
+  let wasOn = false;
+
+  const reset = () => {
+    ram.fill(0);
+    displayOn = invert = allOn = remap = comDec = false;
+    contrast = 0x7f; startLine = offset = 0; mode = 2;
+    col = page = colStart = pageStart = 0; colEnd = 127; pageEnd = 7;
+    cmd = [];
+    dirty = true;
+  };
+
+  const command = (c: number[]) => {
+    const op = c[0];
+    if (op <= 0x0f) col = (col & 0xf0) | op;
+    else if (op <= 0x1f) col = ((op & 0x0f) << 4) | (col & 0x0f);
+    else if (op === 0x20) mode = c[1] & 3;
+    else if (op === 0x21) { colStart = col = c[1] & 127; colEnd = c[2] & 127; }
+    else if (op === 0x22) { pageStart = page = c[1] & 7; pageEnd = c[2] & 7; }
+    else if (op >= 0x40 && op <= 0x7f) startLine = op & 63;
+    else if (op === 0x81) contrast = c[1];
+    else if (op === 0xa0 || op === 0xa1) remap = op === 0xa1;
+    else if (op === 0xa4 || op === 0xa5) allOn = op === 0xa5;
+    else if (op === 0xa6 || op === 0xa7) invert = op === 0xa7;
+    else if (op === 0xae || op === 0xaf) displayOn = op === 0xaf;
+    else if (op >= 0xb0 && op <= 0xb7) page = op & 7;
+    else if (op === 0xc0 || op === 0xc8) comDec = op === 0xc8;
+    else if (op === 0xd3) offset = c[1] & 63;
+    dirty = true;
+  };
+
+  const commandByte = (b: number) => {
+    cmd.push(b);
+    if (cmd.length > (SSD1306_PARAMS[cmd[0]] ?? 0)) {
+      command(cmd);
+      cmd = [];
+    }
+  };
+
+  const dataByte = (b: number) => {
+    ram[page * 128 + col] = b;
+    dirty = true;
+    if (mode === 0) {
+      if (++col > colEnd) {
+        col = colStart;
+        if (++page > pageEnd) page = pageStart;
+      }
+    } else if (mode === 1) {
+      if (++page > pageEnd) {
+        page = pageStart;
+        if (++col > colEnd) col = colStart;
+      }
+    } else if (++col > 127) col = 0;
+  };
+
+  const address = () => (String(part.props.address) === '0x3D' ? 0x3d : 0x3c);
+  const wired = ctx.i2c({
+    pins: { sda: 'SDA', scl: 'SCL' },
+    answers: (a) => rails.on && a === address(),
+    begin() {
+      control = true;
+    },
+    write(b) {
+      if (control) {
+        single = (b & 0x80) !== 0;
+        isData = (b & 0x40) !== 0;
+        control = false;
+      } else {
+        if (isData) dataByte(b);
+        else commandByte(b);
+        if (single) control = true;
+      }
+      return true;
+    },
+    read: () => (displayOn ? 0x00 : 0x40), // status byte: bit 6 = display off
+  });
+
+  const render = () => {
+    for (let y = 0; y < 64; y++) {
+      const com = comDec ? y : 63 - y;
+      const row = (com + startLine + offset) & 63;
+      const base = (row >> 3) * 128;
+      const bit = 1 << (row & 7);
+      for (let x = 0; x < 128; x++) {
+        const c = remap ? x : 127 - x;
+        const on = allOn || (ram[base + c] & bit) !== 0;
+        lit[y * 128 + x] = on !== invert ? 1 : 0;
+      }
+    }
+  };
+
+  const model: SimModel = {
+    check(v) {
+      const changed = rails.check(v);
+      if (rails.on !== wasOn) {
+        wasOn = rails.on;
+        if (wasOn) reset(); // power-on reset
+        dirty = true;
+      }
+      return changed;
+    },
+    frame() {
+      const on = rails.on;
+      if (dirty) {
+        dirty = false;
+        if (on && displayOn) {
+          render();
+          el.show(lit, contrast / 255);
+        } else el.show(null);
+      }
+      model.warning = wired ? undefined : 'Wire the display to the I²C pins: SDA → A4, SCL → A5.';
+    },
+    dispose() {
+      el.show(null);
+    },
+  };
+  return model;
+};

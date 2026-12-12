@@ -13,7 +13,7 @@ FROM node:22-bookworm-slim
 
 ARG ARDUINO_CLI_VERSION=1.6.0
 # Libraries pre-installed in the image, comma-separated (more can be added from the UI)
-ARG ARDUINO_LIBRARIES="Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote"
+ARG ARDUINO_LIBRARIES="Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote,Adafruit SSD1306,Adafruit GFX Library,Adafruit BusIO"
 ARG TARGETARCH
 
 RUN apt-get update \

@@ -331,6 +331,87 @@ export class StepperMotorElement extends HTMLElement {
   }
 }
 
+/** Panel colours of common 0.96" OLED modules: [top 16 rows, the rest]. */
+export const OLED_COLORS: Record<string, { label: string; top: string; rest: string }> = {
+  white: { label: 'White', top: '#eef6ff', rest: '#eef6ff' },
+  blue: { label: 'Blue', top: '#4fc3f7', rest: '#4fc3f7' },
+  'yellow-blue': { label: 'Yellow top, blue bottom', top: '#ffd740', rest: '#4fc3f7' },
+};
+
+/**
+ * 0.96" 128x64 I2C OLED module (SSD1306) with the usual GND VCC SCL SDA
+ * header. The screen is a canvas with one canvas pixel per OLED pixel.
+ */
+export class OledElement extends SvgPart {
+  static readonly SCREEN = { x: 8, y: 36 };
+  private canvas = document.createElement('canvas');
+  private image = new ImageData(128, 64);
+  private lit: Uint8Array | null = null;
+  private brightness = 1;
+  constructor() {
+    super();
+    this.canvas.width = 128;
+    this.canvas.height = 64;
+    Object.assign(this.canvas.style, {
+      position: 'absolute',
+      left: `${OledElement.SCREEN.x}px`,
+      top: `${OledElement.SCREEN.y}px`,
+      width: '128px',
+      height: '64px',
+      imageRendering: 'pixelated',
+      pointerEvents: 'none',
+    });
+  }
+  protected afterRender() {
+    this.style.position = 'relative';
+    this.appendChild(this.canvas);
+    this.paint();
+  }
+  /** Show a frame: `lit` holds one byte per pixel, row by row (null = screen off). */
+  show(lit: Uint8Array | null, brightness = 1) {
+    this.lit = lit;
+    this.brightness = brightness;
+    this.paint();
+  }
+  private paint() {
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) return;
+    const colors = OLED_COLORS[this.props.color] ?? OLED_COLORS.white;
+    const rgb = (hex: string) => [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (0.35 + 0.65 * this.brightness)));
+    const top = rgb(colors.top);
+    const rest = rgb(colors.rest);
+    const d = this.image.data;
+    for (let i = 0; i < 128 * 64; i++) {
+      const on = this.lit?.[i];
+      const c = i < 128 * 16 ? top : rest;
+      d[i * 4] = on ? c[0] : 8;
+      d[i * 4 + 1] = on ? c[1] : 10;
+      d[i * 4 + 2] = on ? c[2] : 14;
+      d[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(this.image, 0, 0);
+  }
+  protected draw(): Drawing {
+    const names = ['GND', 'VCC', 'SCL', 'SDA'];
+    const w = 15 * P;
+    const h = 128;
+    const { x: sx, y: sy } = OledElement.SCREEN;
+    const hole = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="4" fill="#f4f4f4" stroke="#c9a54a" stroke-width="1.6"/>`;
+    return {
+      w,
+      h,
+      pins: names.map((name, i) => ({ name, x: P * (i + 6), y: 7 })),
+      svg: `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="5" fill="#1d4f91" stroke="#123a6c"/>
+        ${hole(8, 8)}${hole(w - 8, 8)}${hole(8, h - 8)}${hole(w - 8, h - 8)}
+        ${names.map((n, i) => `<circle cx="${P * (i + 6)}" cy="7" r="3" fill="#d4af37" stroke="#8a6d1d" stroke-width="0.6"/>
+          <text x="${P * (i + 6) + 1.6}" y="23" font-size="4.6" fill="#fff" transform="rotate(-90 ${P * (i + 6) + 1.6} 23)">${n}</text>`).join('')}
+        <rect x="${sx - 5}" y="${sy - 11}" width="${128 + 10}" height="${64 + 22}" rx="2" fill="#111417" stroke="#2b3036"/>
+        <rect x="${sx - 1}" y="${sy - 1}" width="130" height="66" fill="#080a0e"/>
+        <rect x="${w / 2 - 14}" y="${sy + 75}" width="28" height="6" fill="#c7a062" opacity="0.9"/>`,
+    };
+  }
+}
+
 define('sim-ldr', PhotoresistorElement);
 define('sim-stepper', StepperMotorElement);
 define('sim-dc-motor', DcMotorElement);
@@ -338,6 +419,7 @@ define('sim-dip', DipElement);
 define('sim-a4988', A4988Element);
 define('sim-ws2812', Ws2812StripElement);
 define('sim-rfid', Mfrc522Element);
+define('sim-oled', OledElement);
 
 /**
  * The wokwi IR remote positions every letter of its labels for one particular

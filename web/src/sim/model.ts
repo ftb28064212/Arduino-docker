@@ -23,6 +23,26 @@ export interface SimContext {
    * D12 MISO). Returns false when its SCK/MOSI/MISO pins are not wired there.
    */
   spi(device: SpiDevice): boolean;
+  /**
+   * Attach an I²C device to the Arduino's hardware I²C bus (A4 SDA, A5 SCL).
+   * Returns false when its SDA/SCL pins are not wired there.
+   */
+  i2c(device: I2cDevice): boolean;
+}
+
+export interface I2cDevice {
+  /** The device's pin names for the bus lines. */
+  pins: { sda: string; scl: string };
+  /** Whether the device answers to this 7-bit address right now (false while unpowered). */
+  answers(address: number): boolean;
+  /** A transaction addressed to the device begins (after START + address). */
+  begin?(read: boolean): void;
+  /** The Arduino wrote a byte; return true to ACK it. */
+  write?(byte: number): boolean;
+  /** The Arduino reads a byte. */
+  read?(): number;
+  /** STOP (or a repeated START) ends the transaction. */
+  end?(): void;
 }
 
 export interface SpiDevice {

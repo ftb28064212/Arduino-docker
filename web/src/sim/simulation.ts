@@ -1,8 +1,8 @@
-import { avrInstruction } from 'avr8js';
+import { avrInstruction, type AVRTWI, type CPU, type TWIEventHandler } from 'avr8js';
 import { AVRRunner, CLOCK_HZ } from './avr';
 import { Solver } from './solver';
 import { referenceModel, TIME_STEP } from './analog';
-import type { SimContext, SimModel, SpiDevice } from './model';
+import type { I2cDevice, SimContext, SimModel, SpiDevice } from './model';
 import { buildNetlist } from '../circuit/netlist';
 import { partDef } from '../circuit/parts';
 import { pinKey, type PartData, type WireData, type WorldPin } from '../types';
@@ -81,6 +81,7 @@ export class Simulation {
 
     let board: SimModel | null = null;
     const spiDevices: SpiDevice[] = [];
+    const i2cDevices: I2cDevice[] = [];
     const sameNet = (a: string, b: string) => {
       const na = net.netOf.get(a);
       return na !== undefined && na === net.netOf.get(b);
@@ -119,6 +120,15 @@ export class Simulation {
           if (wired) spiDevices.push(device);
           return wired;
         },
+        i2c: (device) => {
+          const b = boards[0];
+          if (!b) return false;
+          const wired =
+            sameNet(pinKey(part.id, device.pins.sda), pinKey(b.id, 'A4')) &&
+            sameNet(pinKey(part.id, device.pins.scl), pinKey(b.id, 'A5'));
+          if (wired) i2cDevices.push(device);
+          return wired;
+        },
       };
       // Models keep a reference to part.props so live edits (sensor sliders) apply immediately
       for (const [k, v] of Object.entries(def.defaults)) if (!(k in part.props)) part.props[k] = v;
@@ -138,6 +148,7 @@ export class Simulation {
         this.avr.cpu.addClockEvent(() => spi.completeTransfer(reply), spi.transferCycles);
       };
     }
+    if (i2cDevices.length) this.avr.twi.eventHandler = new I2cBus(this.avr.cpu, this.avr.twi, i2cDevices);
     this.addReferences(net.netOf, board ? boards[0] : null, sources);
     this.solver.setNodeCount(nodeOfNet.size);
     if (this.models.some((m) => m.model.transient)) {
@@ -332,4 +343,48 @@ export class Simulation {
     this.opts.onStatus({ speed: dt > 0 ? (cpu.cycles - startCycles) / (dt * CLOCK_HZ) : 1, time: t });
     this.raf = requestAnimationFrame(this.frame);
   };
+}
+
+/**
+ * The Arduino's I²C bus with devices on it. Each byte takes as long as it
+ * would at the SCL clock rate the sketch set (Wire defaults to 100 kHz).
+ * Addresses nobody answers to are NACKed.
+ */
+class I2cBus implements TWIEventHandler {
+  private current: I2cDevice | null = null;
+  constructor(
+    private cpu: CPU,
+    private twi: AVRTWI,
+    private devices: I2cDevice[],
+  ) {}
+  private after(bits: number, fn: () => void) {
+    const cycles = Math.max(1, Math.round((bits * CLOCK_HZ) / this.twi.sclFrequency));
+    this.cpu.addClockEvent(fn, cycles);
+  }
+  private finish() {
+    this.current?.end?.();
+    this.current = null;
+  }
+  start() {
+    this.finish();
+    this.after(1, () => this.twi.completeStart());
+  }
+  stop() {
+    this.finish();
+    this.after(1, () => this.twi.completeStop());
+  }
+  connectToSlave(addr: number, write: boolean) {
+    this.current = this.devices.find((d) => d.answers(addr)) ?? null;
+    this.current?.begin?.(!write);
+    const ack = this.current !== null;
+    this.after(9, () => this.twi.completeConnect(ack));
+  }
+  writeByte(value: number) {
+    const ack = this.current?.write?.(value) ?? false;
+    this.after(9, () => this.twi.completeWrite(ack));
+  }
+  readByte() {
+    const value = this.current?.read?.() ?? 0xff;
+    this.after(9, () => this.twi.completeRead(value));
+  }
 }

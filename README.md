@@ -159,9 +159,9 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
    The circuit is locked while the simulation runs; stop it to edit again.
 6. **Save.** **Save** (Ctrl+S) stores the project on the server, in the `/data` volume, and **Open** lists saved projects. **File ▾** downloads or imports projects as JSON, and also exports the sketch or the compiled `.hex`. The current project is also autosaved in the browser.
 
-**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino), Relays & power supply, DC motor (TA6586), Stepper motor (A4988), Shift register (74HC595), 555 blinker (no Arduino), RGB LED strip (WS2812), Matrix keypad, IR remote and RFID reader (RC522).
+**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino), Relays & power supply, DC motor (TA6586), Stepper motor (A4988), Shift register (74HC595), 555 blinker (no Arduino), RGB LED strip (WS2812), Matrix keypad, IR remote, RFID reader (RC522) and OLED display (SSD1306).
 
-These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel and IRremote. Install others from **Libraries**.
+These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel, IRremote and Adafruit SSD1306 (with Adafruit GFX and BusIO). Install others from **Libraries**.
 
 ### Components
 
@@ -173,14 +173,14 @@ These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC52
 | Power | 9V battery, AA battery pack (1–4 cells), CR2032 coin cell, bench power supply (1–12 V, adjustable while running, current limit 100 mA – 3 A, live V/A readout) |
 | Semiconductors | Diodes (1N4148, 1N4007, 1N5819 Schottky), Zener diodes (3.3 / 5.1 / 9.1 / 12 V), NPN (2N2222, 2N3904, TIP120 Darlington), PNP (2N3906, TIP125), N-MOSFET (2N7000, IRLZ44N), P-MOSFET (BS250, IRF9540N) |
 | ICs | All three straddle a breadboard's middle channel. **555 timer:** makes pulses without a microcontroller, such as blinking an LED or making a tone (astable), a timed one-shot delay (monostable) or PWM. **74HC595 shift register:** adds 8 outputs (LEDs, 7-segment digits) using 3 Arduino pins; chips can be chained for more. **TA6586 H-bridge:** runs a DC motor forwards and backwards from two pins, with PWM for speed, brake and coast. |
-| Motors | DC motor (3–6 V, with back-EMF and inertia; put a flag or fan on the shaft to see direction and speed, with a live RPM readout), bipolar stepper motor (200 steps per turn, works with any driver; put an arm on the shaft to read its position against a 30° scale), A4988 stepper driver (STEP/DIR, 1/2–1/16 microstepping, 8–35 V motor supply) |
+| Motors | Servo (0–180°, Servo library), DC motor (3–6 V, with back-EMF and inertia; put a flag or fan on the shaft to see direction and speed, with a live RPM readout), bipolar stepper motor (200 steps per turn, works with any driver; put an arm on the shaft to read its position against a 30° scale), A4988 stepper driver (STEP/DIR, 1/2–1/16 microstepping, 8–35 V motor supply) |
 | Relays | 5V relay module (active HIGH or LOW, COM/NO/NC), DC solid-state relay (3–32 V input) |
-| Output | LED (7 colors), RGB LED (common anode/cathode), LED bar graph, WS2812 RGB LED strip (NeoPixel, 1–144 LEDs), piezo buzzer (passive/active), servo |
+| Output | LED (7 colors), RGB LED (common anode/cathode), LED bar graph, WS2812 RGB LED strip (NeoPixel, 1–144 LEDs), piezo buzzer (passive/active) |
 | Input | Pushbutton (2 sizes), slide switch, 8× DIP switch, potentiometer, slide potentiometer, analog joystick, 4×4 / 4×3 matrix keypad, IR remote control (NEC; every IR receiver in the circuit picks it up, no wiring) |
 | Sensors | Photoresistor (LDR) module, bare photoresistor, NTC temperature module, HC-SR04 ultrasonic, PIR motion, tilt switch, IR receiver (38 kHz), MFRC522 RFID reader with a MIFARE Classic 1K card and key fob (SPI; read and write) |
-| Displays | 16×2 LCD (HD44780, parallel 4/8-bit), 7-segment digit |
+| Displays | 16×2 LCD (HD44780, parallel 4/8-bit), 7-segment digit, 0.96" 128×64 OLED (SSD1306 over I²C at 0x3C or 0x3D; white, blue or yellow/blue panel) |
 
-Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard, capacitors, diodes, transistors, batteries, relays, power supply, bare photoresistor, DC motor, DIP chips, A4988, WS2812 strip and RFID reader are custom elements.
+Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard, capacitors, diodes, transistors, batteries, relays, power supply, bare photoresistor, DC motor, DIP chips, A4988, WS2812 strip, RFID reader and OLED module are custom elements.
 
 ## Architecture
 
@@ -208,7 +208,7 @@ Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-el
 | `web/src/sim/board.ts` | Arduino pins ↔ circuit (output drivers, pull-ups, ADC inputs, reset) |
 | `web/src/sim/models.ts`, `lcd.ts` | Behaviour of the digital and sensor parts |
 | `web/src/sim/analog.ts` | Capacitors, diodes, transistors, batteries, power supply, relays |
-| `web/src/sim/devices.ts` | Motors, stepper driver, 555, 74HC595, TA6586, WS2812, IR, RFID (SPI) |
+| `web/src/sim/devices.ts` | Motors, stepper driver, 555, 74HC595, TA6586, WS2812, IR, RFID (SPI), SSD1306 OLED (I²C) |
 | `web/src/circuit/svg-parts.ts`, `svg-devices.ts` | Graphics for the custom parts |
 | `server/server.js` | Static files, compile API, project storage, library manager |
 
@@ -244,10 +244,10 @@ For hot reload, run `npm run dev` in `web/` (port 5173, with `/api` proxied to t
 | `COMPILE_TIMEOUT_MS` | `120000` | Time limit for one compile |
 | `ALLOW_LIBRARY_INSTALL` | `true` | Set to `false` to stop users installing libraries from the UI |
 
-Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`) and `ARDUINO_LIBRARIES` (a comma-separated list, default `"Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote"`), for example `docker build --build-arg ARDUINO_LIBRARIES="Servo,LiquidCrystal,Adafruit NeoPixel" .`
+Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`) and `ARDUINO_LIBRARIES` (a comma-separated list, default `"Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote,Adafruit SSD1306,Adafruit GFX Library,Adafruit BusIO"`), for example `docker build --build-arg ARDUINO_LIBRARIES="Servo,LiquidCrystal,Adafruit NeoPixel" .`
 
 ## Limitations
 
-- A circuit holds one Arduino (Uno or Nano). While it has one, the board tiles in the palette are greyed out; delete the board to switch to the other kind. Projects saved before this rule that contain several boards still open, and the first board is the one simulated. The RFID reader is the only SPI part, and it must be wired to the hardware SPI pins (D13 SCK, D11 MOSI, D12 MISO). No I²C parts are modelled yet, so sketches using `Wire` see no devices. The RFID reader emulates the commands the MFRC522 library uses to find tags, read their UID and read or write blocks; key authentication always succeeds.
+- A circuit holds one Arduino (Uno or Nano). While it has one, the board tiles in the palette are greyed out; delete the board to switch to the other kind. Projects saved before this rule that contain several boards still open, and the first board is the one simulated. The RFID reader is the only SPI part, and it must be wired to the hardware SPI pins (D13 SCK, D11 MOSI, D12 MISO). The OLED is the only I²C part; wire it to SDA (A4) and SCL (A5), or to the Uno's SDA/SCL header. Other I²C addresses are not acknowledged, so an I²C scanner finds only the OLED. The OLED emulates the SSD1306 commands that the Adafruit SSD1306 and U8g2 libraries use; its hardware scrolling commands are accepted but do nothing. The RFID reader emulates the commands the MFRC522 library uses to find tags, read their UID and read or write blocks; key authentication always succeeds.
 - Transistor and diode models are simplified (piecewise linear), which is right for switching and biasing but not for analog amplifier design. Motors are modelled electrically (winding resistance and back-EMF), but coil inductance and flyback spikes are not, so a missing flyback diode goes unnoticed. There are no inductors or AC sources yet. The 555 is a behavioural model (thresholds at ⅓ and ⅔ of CTRL), and the IR link only carries the NEC protocol.
 - The server compiles code submitted by whoever can reach it. Run it on a trusted network, or put authentication in front of it, before exposing it to the internet.

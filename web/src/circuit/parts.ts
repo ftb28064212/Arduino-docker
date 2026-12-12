@@ -41,7 +41,7 @@ import {
   zenerModel,
 } from '../sim/analog';
 import { formatFarads } from './svg-parts';
-import { fixIrRemoteLabels } from './svg-devices';
+import { fixIrRemoteLabels, OLED_COLORS } from './svg-devices';
 import {
   a4988Model,
   dcMotorModel,
@@ -53,6 +53,7 @@ import {
   mfrc522Model,
   ne555Model,
   RFID_TAGS,
+  ssd1306Model,
   stepperMotorModel,
   ta6586Model,
   ws2812Model,
@@ -229,7 +230,7 @@ export const PARTS: PartDef[] = [
   {
     type: 'servo',
     label: 'Servo motor',
-    category: 'Output',
+    category: 'Motors',
     tag: 'wokwi-servo',
     description: 'Hobby servo (0–180°). Control with the Servo library.',
     defaults: { horn: 'single' },
@@ -604,6 +605,22 @@ const dip = (label: string, pins: string[], labels?: Record<string, string>) => 
   (el.props = { label, pins, labels });
 
 const DEVICE_PARTS: PartDef[] = [
+  {
+    type: 'oled-ssd1306',
+    label: 'OLED 128×64 (I²C)',
+    category: 'Displays',
+    tag: 'sim-oled',
+    description:
+      '0.96" SSD1306 graphic OLED. Wire SDA → A4, SCL → A5, VCC → 5V (or 3.3V) and GND. Use the Adafruit SSD1306 library (address 0x3C) or U8g2.',
+    defaults: { color: 'white', address: '0x3C' },
+    props: [
+      { key: 'color', label: 'Colour', type: 'select', options: options(OLED_COLORS, Object.keys(OLED_COLORS)), live: true },
+      { key: 'address', label: 'I²C address', type: 'select', options: [['0x3C', '0x3C (default)'], ['0x3D', '0x3D (address jumper moved)']] },
+    ],
+    apply: setProps,
+    pinLabels: { GND: 'GND', VCC: '+5V or 3.3V', SCL: 'I²C clock (A5)', SDA: 'I²C data (A4)' },
+    model: ssd1306Model,
+  },
   {
     type: 'ldr',
     label: 'Photoresistor',

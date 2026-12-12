@@ -946,4 +946,69 @@ void loop() {
       ['uno1:3.3V', 'rfid1:3.3V', RED, [[150, 225], [420, 225], [420, -37]]],
     ],
   },
+  {
+    name: 'OLED display',
+    description: 'Draw text and a bouncing ball on a 128×64 SSD1306 OLED with the Adafruit SSD1306 library (I²C).',
+    code: `// An SSD1306 OLED has 128x64 pixels. The Adafruit GFX library draws text,
+// lines and shapes into a buffer in the Arduino's RAM, then display() sends
+// the whole buffer to the screen over I2C (SDA = A4, SCL = A5).
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+Adafruit_SSD1306 display(128, 64, &Wire, -1);  // -1: the module has no reset pin
+
+int x = 20, y = 44;   // ball position
+int dx = 3, dy = 2;   // ball speed
+
+void setup() {
+  Serial.begin(9600);
+  Wire.begin();
+  Wire.beginTransmission(0x3C);  // does anything answer at address 0x3C?
+  if (Wire.endTransmission() != 0) {
+    Serial.println("No display at 0x3C - check the wiring and the address");
+  }
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    Serial.println("SSD1306 allocation failed");  // not enough RAM for its buffer
+    for (;;);
+  }
+  Serial.println("Display ready");
+}
+
+void loop() {
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+
+  display.setTextSize(2);        // 16 pixels tall: fills the yellow band
+  display.setCursor(4, 0);
+  display.print("Hello!");
+
+  display.setTextSize(1);
+  display.setCursor(4, 19);
+  display.print("Uptime: ");
+  display.print(millis() / 1000);
+  display.print(" s");
+
+  display.drawRect(0, 30, 128, 34, SSD1306_WHITE);
+  display.fillCircle(x, y, 4, SSD1306_WHITE);
+  display.display();
+
+  x += dx;
+  y += dy;
+  if (x <= 6 || x >= 121) dx = -dx;
+  if (y <= 36 || y >= 57) dy = -dy;
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'oled1', type: 'oled-ssd1306', x: 10.2, y: -170, props: { color: 'yellow-blue', address: '0x3C' } },
+    ],
+    wires: [
+      // Up and around the module, so no wire crosses the screen
+      ['oled1:SCL', 'uno1:A5.2', YELLOW, [[87, -192], [183, -192], [183, -25], [87, -25]]],
+      ['oled1:SDA', 'uno1:A4.2', BLUE, [[96.6, -185], [175, -185], [175, -15], [97, -15]]],
+      ['oled1:VCC', 'uno1:5V', RED, [[77.4, -188], [-20, -188], [-20, 225], [160, 225]]],
+      ['oled1:GND', 'uno1:GND.2', BLACK, [[67.8, -181], [-10, -181], [-10, 215], [169.5, 215]]],
+    ],
+  },
 );
