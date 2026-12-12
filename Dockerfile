@@ -33,20 +33,25 @@ RUN case "${TARGETARCH:-amd64}" in \
 ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
     ARDUINO_DIRECTORIES_DOWNLOADS=/opt/arduino/staging \
     ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
-    ARDUINO_BUILD_CACHE_PATH=/opt/arduino/cache
+    ARDUINO_BUILD_CACHE_PATH=/opt/arduino/cache \
+    BUNDLED_LIBRARIES=/opt/arduino/bundled/libraries
 
 # Install the AVR core (Uno/Nano toolchain) and libraries, then compile an empty
 # sketch once for each board so the Arduino core is already in the build cache.
+# The libraries go to /opt/arduino/bundled, not /opt/arduino/user: that folder is
+# a volume (docker-compose.yml), and Docker copies an image's files into a volume
+# only when the volume is created, so libraries added to the image later would
+# stay hidden. The server copies new ones into the volume when it starts.
 RUN arduino-cli core update-index \
  && arduino-cli core install arduino:avr \
  && arduino-cli lib update-index \
- && IFS=',' && set -f && arduino-cli lib install ${ARDUINO_LIBRARIES} && unset IFS && set +f \
+ && IFS=',' && set -f && ARDUINO_DIRECTORIES_USER=/opt/arduino/bundled arduino-cli lib install ${ARDUINO_LIBRARIES} && unset IFS && set +f \
  && mkdir -p /tmp/warmup/warmup \
  && printf 'void setup() {}\nvoid loop() {}\n' > /tmp/warmup/warmup/warmup.ino \
  && arduino-cli compile --fqbn arduino:avr:uno /tmp/warmup/warmup \
  && arduino-cli compile --fqbn arduino:avr:nano /tmp/warmup/warmup \
  && rm -rf /tmp/warmup /opt/arduino/staging \
- && mkdir -p /opt/arduino/staging /data \
+ && mkdir -p /opt/arduino/staging /opt/arduino/user/libraries /data \
  && chown -R node:node /opt/arduino /data
 
 WORKDIR /app

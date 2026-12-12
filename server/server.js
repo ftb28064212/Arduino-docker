@@ -20,6 +20,11 @@ const MAX_CONCURRENT = Number(process.env.COMPILE_CONCURRENCY) || 2;
 const ALLOW_LIBRARY_INSTALL = process.env.ALLOW_LIBRARY_INSTALL !== 'false';
 const ALLOWED_FQBNS = new Set(['arduino:avr:uno', 'arduino:avr:nano']);
 const MAX_BODY = 2 * 1024 * 1024;
+// Libraries pre-installed in the Docker image, and the folder arduino-cli compiles with
+// (a volume, so that libraries installed from the UI survive container re-creation)
+const BUNDLED_LIBRARIES = process.env.BUNDLED_LIBRARIES || '';
+const USER_LIBRARIES = process.env.ARDUINO_DIRECTORIES_USER ? path.join(process.env.ARDUINO_DIRECTORIES_USER, 'libraries') : '';
+const BUNDLED_MARKER = '.bundled-with-image';
 
 // ------------------------------------------------------------------ helpers
 
@@ -285,6 +290,61 @@ const server = http.createServer((req, res) => {
     else res.end();
   });
 });
+
+/** A library's version from its library.properties ('' if unknown). */
+async function libraryVersion(dir) {
+  try {
+    const text = await fs.readFile(path.join(dir, 'library.properties'), 'utf8');
+    return /^version=(.*)$/m.exec(text)?.[1].trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Copy the image's pre-installed libraries into the libraries volume.
+ * Docker fills a named volume from the image only when the volume is first
+ * created, so without this, libraries added to the image later stay hidden
+ * behind an older volume. Copies are marked; a marked copy is replaced when
+ * the image brings another version, and libraries installed from the UI
+ * (unmarked) are never touched.
+ */
+async function syncBundledLibraries() {
+  if (!BUNDLED_LIBRARIES || !USER_LIBRARIES) return;
+  let names;
+  try {
+    names = (await fs.readdir(BUNDLED_LIBRARIES, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch {
+    return;
+  }
+  await fs.mkdir(USER_LIBRARIES, { recursive: true });
+  for (const name of names) {
+    const src = path.join(BUNDLED_LIBRARIES, name);
+    const dest = path.join(USER_LIBRARIES, name);
+    const version = await libraryVersion(src);
+    let action = 'add';
+    try {
+      await fs.access(dest);
+      let marker = null;
+      try {
+        marker = (await fs.readFile(path.join(dest, BUNDLED_MARKER), 'utf8')).trim();
+      } catch {}
+      if (marker === null) continue; // installed (or updated) by the user: keep theirs
+      if (marker === version) continue; // already this version
+      action = 'update';
+      await fs.rm(dest, { recursive: true, force: true });
+    } catch {}
+    try {
+      await fs.cp(src, dest, { recursive: true });
+      await fs.writeFile(path.join(dest, BUNDLED_MARKER), `${version}\n`);
+      console.log(`  library ${action === 'add' ? 'added' : 'updated'}: ${name} ${version}`);
+    } catch (err) {
+      console.error(`  could not copy library ${name}: ${err.message}`);
+    }
+  }
+}
+
+await syncBundledLibraries();
 
 server.listen(PORT, HOST, () => {
   console.log(`Arduino Sim Lab listening on http://${HOST}:${PORT}`);

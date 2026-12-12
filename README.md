@@ -164,7 +164,7 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
 
 **Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino), Relays & power supply, DC motor (TA6586), Stepper motor (A4988), Shift register (74HC595), 555 blinker (no Arduino), RGB LED strip (WS2812), Matrix keypad, IR remote, RFID reader (RC522), OLED display (SSD1306), Buck & boost converters (no Arduino) and Oscilloscope & voltmeter.
 
-These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel, IRremote and Adafruit SSD1306 (with Adafruit GFX and BusIO). Install others from **Libraries**.
+These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel, IRremote and Adafruit SSD1306 (with Adafruit GFX and BusIO). Install others from **Libraries**. Libraries installed from **Libraries** are kept in the `libraries` volume, so they survive rebuilds. When an update brings new pre-installed libraries, the server copies them into that volume at startup; it never replaces a library you installed yourself.
 
 ### Components
 
