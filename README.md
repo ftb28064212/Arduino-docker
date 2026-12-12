@@ -24,8 +24,10 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 | **DC motor:** a TA6586 H-bridge speeds a motor up with PWM; the fan shows direction and speed. | **Stepper motor:** an A4988 driver turns the motor; the arm and scale show its position. |
 | ![A WS2812 LED strip showing a rainbow](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ws2812-strip.png) | ![An RC522 RFID reader with a card on it, and the UID in the Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/rfid.png) |
 | **RGB LED strip:** 16 WS2812 LEDs driven by the Adafruit NeoPixel library. | **RFID reader:** the MFRC522 library reads the card's UID. |
-| ![The Examples menu](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) | |
-| **Examples:** ready-made circuits to start from. | |
+| ![A two-channel oscilloscope showing a PWM signal and a tone, and a voltmeter reading the PWM average](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oscilloscope.png) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png) |
+| **Oscilloscope & voltmeter:** the scope shows pin 9's PWM and a 1 kHz tone with their frequency and voltages; the voltmeter reads the PWM average. | **Buck & boost converters with meters:** meter windows beside each part show live voltage, current and power. |
+| ![A 128×64 OLED display showing text and a bouncing ball](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oled.png) | ![The Examples menu](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) |
+| **OLED display:** an SSD1306 128×64 OLED over I²C, drawn by the Adafruit SSD1306 library. | **Examples:** ready-made circuits to start from. |
 
 The screenshots live on a separate `screenshots` branch, so cloning the project as shown below does not download them.
 
