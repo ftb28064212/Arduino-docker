@@ -18,6 +18,8 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 | **LCD Hello World:** a 16×2 LCD driven by the LiquidCrystal library. | **Relays & power supply:** a relay module and a solid-state relay switch 12 V loads. |
 | ![Hovering a transistor pin shows its live voltage](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png) | ![A 9 V battery, capacitor and LED with no Arduino](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/capacitor-fade.png) |
 | **Voltage probe:** hover over any pin while simulating to read its voltage. | **No Arduino needed:** a battery charges a capacitor, and the LED fades out as it discharges. |
+| ![An Arduino Nano plugged into a breadboard, blinking an LED](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/nano-breadboard.png) | ![Three breadboards snapped together, with the Un-snap button in the selected board's panel](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/breadboards-snapped.png) |
+| **Nano on a breadboard:** the Nano's pins plug straight into the holes. | **Snapped breadboards:** boards lock together and move as one; **Un-snap** separates one, keeping its parts and wires. |
 | ![The Examples menu](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) | |
 | **Examples:** ready-made circuits to start from. | |
 
