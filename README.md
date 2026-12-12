@@ -125,6 +125,8 @@ Run these inside the `Arduino-docker` folder.
 
 If `git pull` stops with `Your local changes to the following files would be overwritten by merge`, you changed one of the project's files (most often `docker-compose.yml`, to set the port). Run `git checkout -- docker-compose.yml` (with the file name from the message) to undo your change to that file, run `git pull` again, and set the port in `.env` as described in step 3.
 
+After an update, browser tabs that already have the simulator open show a **"A new version is available"** banner (when you switch back to the tab, or within a few minutes). Click **Reload** to load the new version; your current circuit and sketch are saved first and come back after the reload.
+
 Your saved projects and the libraries you install are kept in Docker volumes, so stopping, updating or rebuilding does not delete them.
 
 ### Without Docker Compose

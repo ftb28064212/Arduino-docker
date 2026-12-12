@@ -201,7 +201,8 @@ async function serveStatic(req, res, pathname) {
   res.writeHead(200, {
     'Content-Type': MIME[ext] ?? 'application/octet-stream',
     'Content-Length': stat.size,
-    'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    // Hashed assets never change; the page and version.json must always be fetched fresh
+    'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
   });
   if (req.method === 'HEAD') return res.end();
   createReadStream(file).pipe(res);

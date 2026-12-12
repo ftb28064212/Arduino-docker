@@ -3,6 +3,7 @@ import { CircuitEditor } from './circuit/editor';
 import { partDef } from './circuit/parts';
 import { CodeEditor } from './ui/code-editor';
 import { buildPalette } from './ui/palette';
+import { watchForUpdates } from './ui/update-check';
 import { Inspector } from './ui/inspector';
 import { SerialMonitor } from './ui/serial';
 import { Simulation } from './sim/simulation';
@@ -98,13 +99,17 @@ async function loadProject(p: ProjectData) {
 let autosaveTimer = 0;
 function scheduleAutosave() {
   clearTimeout(autosaveTimer);
-  autosaveTimer = window.setTimeout(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(currentProject()));
-    } catch {
-      /* storage full or disabled */
-    }
-  }, 500);
+  autosaveTimer = window.setTimeout(saveNow, 500);
+}
+
+/** Save the current circuit and sketch to the browser right away (restored on next load). */
+function saveNow() {
+  clearTimeout(autosaveTimer);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(currentProject()));
+  } catch {
+    /* storage full or disabled */
+  }
 }
 
 function boardFqbn(): string | null {
@@ -501,4 +506,5 @@ function flash(text: string) {
     updateBoardLabel();
   }
   (window as any).__app = { editor, code, get sim() { return sim; } };
+  watchForUpdates(saveNow);
 })();
