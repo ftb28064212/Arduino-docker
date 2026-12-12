@@ -89,10 +89,10 @@ void loop() {
       { id: 'resistor1', type: 'resistor', props: { value: 220 }, on: ['1', 'breadboard1', 'c16'] },
     ],
     wires: [
-      ['uno1:13', 'breadboard1:a22', GREEN],
+      ['uno1:13', 'breadboard1:a22', GREEN, [[125, -10], [536, -10]]],
       ['breadboard1:a13', 'breadboard1:a16', YELLOW],
-      ['breadboard1:a12', 'breadboard1:tn.11', BLACK],
-      ['uno1:GND.1', 'breadboard1:tn.2', BLACK],
+      ['breadboard1:a12', 'breadboard1:tn.11', BLACK, [[440, 43.6], [430.4, 43.6]]],
+      ['uno1:GND.1', 'breadboard1:tn.25', BLACK, [[115.5, -20], [564.8, -20]]],
     ],
   },
   {
@@ -156,7 +156,7 @@ void loop() {
       ...ledOnPin('8', 'green', YELLOW).parts,
     ],
     wires: [
-      ['uno1:2', 'btn1:1.l', GREEN, [[236.5, 60]]],
+      ['uno1:2', 'btn1:1.l', GREEN, [[236.5, -15], [290, -15], [290, 60]]],
       ['btn1:2.r', 'uno1:GND.2', BLACK, [[395, 79], [395, 225], [169.5, 225]]],
       ...ledOnPin('8', 'green', YELLOW).wires,
     ],
@@ -280,18 +280,19 @@ void loop() {
       { id: 'lcd1', type: 'lcd1602', x: 20, y: -250 },
     ],
     wires: [
-      ['lcd1:VSS', 'uno1:GND.1', BLACK],
-      ['lcd1:VDD', 'uno1:5V', RED],
-      ['lcd1:V0', 'uno1:GND.1', BLACK],
-      ['lcd1:RS', 'uno1:12', BLUE],
-      ['lcd1:RW', 'uno1:GND.1', BLACK],
-      ['lcd1:E', 'uno1:11', BLUE],
-      ['lcd1:D4', 'uno1:5', GREEN],
-      ['lcd1:D5', 'uno1:4', GREEN],
-      ['lcd1:D6', 'uno1:3', GREEN],
-      ['lcd1:D7', 'uno1:2', GREEN],
-      ['lcd1:A', 'uno1:5V', RED],
-      ['lcd1:K', 'uno1:GND.1', BLACK],
+      // Each wire drops from the LCD to its own height, runs across, then drops onto the header.
+      ['lcd1:VSS', 'uno1:GND.1', BLACK, [[52, -6], [115.5, -6]]],
+      ['lcd1:VDD', 'uno1:5V', RED, [[61.5, -50], [-22, -50], [-22, 207], [160, 207]]],
+      ['lcd1:V0', 'uno1:GND.1', BLACK, [[71.5, -12], [115.5, -12]]],
+      ['lcd1:RS', 'uno1:12', BLUE, [[80.5, -26], [134.5, -26]]],
+      ['lcd1:RW', 'uno1:GND.1', BLACK, [[90.5, -18], [115.5, -18]]],
+      ['lcd1:E', 'uno1:11', BLUE, [[100, -34], [144, -34]]],
+      ['lcd1:D4', 'uno1:5', GREEN, [[148, -44], [208, -44]]],
+      ['lcd1:D5', 'uno1:4', GREEN, [[157.5, -54], [217.5, -54]]],
+      ['lcd1:D6', 'uno1:3', GREEN, [[167, -64], [227, -64]]],
+      ['lcd1:D7', 'uno1:2', GREEN, [[176.5, -74], [236.5, -74]]],
+      ['lcd1:A', 'uno1:5V', RED, [[186.5, -88], [300, -88], [300, 217], [160, 217]]],
+      ['lcd1:K', 'uno1:GND.3', BLACK, [[196, -98], [310, -98], [310, 207], [179, 207]]],
     ],
   },
   {
@@ -325,10 +326,10 @@ void loop() {
       { id: 'sonar1', type: 'hc-sr04', x: 60, y: -170, props: { distance: 120 } },
     ],
     wires: [
-      ['sonar1:VCC', 'uno1:5V', RED],
-      ['sonar1:GND', 'uno1:GND.1', BLACK],
-      ['sonar1:TRIG', 'uno1:9', BLUE],
-      ['sonar1:ECHO', 'uno1:10', GREEN],
+      ['sonar1:VCC', 'uno1:5V', RED, [[131.3, -40], [-20, -40], [-20, 225], [160, 225]]],
+      ['sonar1:GND', 'uno1:GND.3', BLACK, [[161.3, -50], [290, -50], [290, 215], [179, 215]]],
+      ['sonar1:TRIG', 'uno1:9', BLUE, [[141.3, -15], [163, -15]]],
+      ['sonar1:ECHO', 'uno1:10', GREEN, [[151.3, -25], [153.5, -25]]],
     ],
   },
   {
@@ -351,11 +352,11 @@ void loop() {
 `,
     parts: [
       { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
-      { id: 'buzzer1', type: 'buzzer', x: 150, y: -140 },
+      { id: 'buzzer1', type: 'buzzer', x: 136, y: -140 },
     ],
     wires: [
       ['buzzer1:2', 'uno1:8', RED],
-      ['buzzer1:1', 'uno1:GND.1', BLACK],
+      ['buzzer1:1', 'uno1:GND.1', BLACK, [[163, -30], [115.5, -30]]],
     ],
   },
   {
@@ -1579,11 +1580,11 @@ const servoLeft = (pin: string, id = 'servo1') => ({
 
 /** NTC temperature module on the Uno's left. */
 const ntcLeft = () => ({
-  parts: [{ id: 'ntc1', type: 'ntc-temperature', x: -180, y: 80, props: { temperature: 24 } }] as ExamplePart[],
+  parts: [{ id: 'ntc1', type: 'ntc-temperature', x: -210, y: 80, props: { temperature: 24 } }] as ExamplePart[],
   wires: [
-    ['ntc1:GND', 'uno1:GND.2', BLACK, [[-25, 106.2], [-25, 225], [169.5, 225]]],
-    ['ntc1:VCC', 'uno1:5V', RED, [[-35, 115.8], [-35, 215], [160, 215]]],
-    ['ntc1:OUT', 'uno1:A0', GREEN, [[-15, 125.5], [-15, 245], [208, 245]]],
+    ['ntc1:GND', 'uno1:GND.2', BLACK, [[-55, 106.2], [-55, 225], [169.5, 225]]],
+    ['ntc1:VCC', 'uno1:5V', RED, [[-65, 115.8], [-65, 235], [160, 235]]],
+    ['ntc1:OUT', 'uno1:A0', GREEN, [[-45, 125.5], [-45, 245], [208, 245]]],
   ] as Wire[],
 });
 
