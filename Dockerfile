@@ -12,8 +12,8 @@ RUN npm run build
 FROM node:22-bookworm-slim
 
 ARG ARDUINO_CLI_VERSION=1.6.0
-# Libraries pre-installed in the image (more can be added from the UI)
-ARG ARDUINO_LIBRARIES="Servo LiquidCrystal"
+# Libraries pre-installed in the image, comma-separated (more can be added from the UI)
+ARG ARDUINO_LIBRARIES="Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote"
 ARG TARGETARCH
 
 RUN apt-get update \
@@ -40,7 +40,7 @@ ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
 RUN arduino-cli core update-index \
  && arduino-cli core install arduino:avr \
  && arduino-cli lib update-index \
- && arduino-cli lib install ${ARDUINO_LIBRARIES} \
+ && IFS=',' && set -f && arduino-cli lib install ${ARDUINO_LIBRARIES} && unset IFS && set +f \
  && mkdir -p /tmp/warmup/warmup \
  && printf 'void setup() {}\nvoid loop() {}\n' > /tmp/warmup/warmup/warmup.ino \
  && arduino-cli compile --fqbn arduino:avr:uno /tmp/warmup/warmup \

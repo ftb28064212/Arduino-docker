@@ -4,19 +4,19 @@
  * parts plug into breadboards.
  */
 
-const P = 9.6;
+export const P = 9.6;
 
-interface Drawing {
+export interface Drawing {
   w: number;
   h: number;
   svg: string;
   pins: { name: string; x: number; y: number }[];
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Base class: set `props` and the element redraws itself. */
-abstract class SvgPart extends HTMLElement {
+export abstract class SvgPart extends HTMLElement {
   readonly updateComplete = Promise.resolve(true);
   private _props: Record<string, any> = {};
   private drawing: Drawing | null = null;
@@ -54,7 +54,7 @@ abstract class SvgPart extends HTMLElement {
   protected afterRender() {}
 }
 
-const leg = (x1: number, y1: number, x2: number, y2: number) =>
+export const leg = (x1: number, y1: number, x2: number, y2: number) =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#a7acb1" stroke-width="1.3" stroke-linecap="round"/>`;
 
 /** Format a value in farads, e.g. 1e-7 -> "100nF". */
@@ -365,7 +365,7 @@ export class PowerSupplyElement extends SvgPart {
   }
 }
 
-const define = (tag: string, cls: CustomElementConstructor) => {
+export const define = (tag: string, cls: CustomElementConstructor) => {
   if (!customElements.get(tag)) customElements.define(tag, cls);
 };
 define('sim-capacitor', CeramicCapacitorElement);

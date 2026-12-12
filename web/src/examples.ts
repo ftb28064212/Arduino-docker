@@ -499,3 +499,451 @@ void loop() {
     ],
   },
 ];
+
+/** x of a half-size breadboard column at `bx`, and y of its rows at `by`. */
+const col = (bx: number, n: number) => bx + 14.4 + (n - 1) * 9.6;
+
+EXAMPLES.push(
+  {
+    name: 'DC motor (TA6586)',
+    description: 'A TA6586 motor driver runs a DC motor forwards (speeding up with PWM), brakes, then reverses.',
+    code: `// The TA6586 is an H-bridge: two inputs choose the motor's direction.
+//   FI HIGH, BI LOW  -> forward      FI LOW,  BI HIGH -> backward
+//   both HIGH        -> brake        both LOW         -> coast (free-wheel)
+// PWM (analogWrite) on the active input sets the speed.
+// The motor has its own 6 V supply; only the grounds are shared.
+const int FI_PIN = 5;  // forward input  (PWM)
+const int BI_PIN = 6;  // backward input (PWM)
+
+void setup() {
+  pinMode(FI_PIN, OUTPUT);
+  pinMode(BI_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  Serial.println("Forward, speeding up");
+  digitalWrite(BI_PIN, LOW);
+  for (int speed = 0; speed <= 255; speed += 5) {
+    analogWrite(FI_PIN, speed);
+    delay(40);
+  }
+  delay(1000);
+
+  Serial.println("Brake");
+  digitalWrite(FI_PIN, HIGH);
+  digitalWrite(BI_PIN, HIGH);
+  delay(1000);
+
+  Serial.println("Backward, half speed");
+  digitalWrite(FI_PIN, LOW);
+  analogWrite(BI_PIN, 128);
+  delay(2500);
+
+  Serial.println("Coast");
+  digitalWrite(BI_PIN, LOW);
+  delay(2000);
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'ic1', type: 'ta6586', x: 300, y: 60 },
+      { id: 'motor1', type: 'dc-motor', props: { attachment: 'fan' }, x: 400, y: -60 },
+      { id: 'psu1', type: 'power-supply', props: { voltage: 6, currentLimit: 1 }, x: 480, y: 120 },
+    ],
+    wires: [
+      ['uno1:6', 'ic1:BI', ORANGE, [[198.5, -30], [280, -30], [280, 125], [309.6, 125]]],
+      ['uno1:5', 'ic1:FI', YELLOW, [[208, -20], [270, -20], [270, 135], [319.2, 135]]],
+      ['ic1:FO', 'motor1:+', BLUE, [[338.4, 60], [449.6, 60]]],
+      ['ic1:BO.2', 'motor1:-', GREEN, [[309.6, 52], [430.4, 52]]],
+      ['psu1:+', 'ic1:VCC', RED, [[530.4, 160], [338.4, 160]]],
+      ['psu1:-', 'ic1:GND', BLACK, [[559.2, 215], [328.8, 215]]],
+      ['uno1:GND.2', 'ic1:GND', BLACK, [[169.5, 215], [328.8, 215]]],
+    ],
+  },
+  {
+    name: 'Stepper motor (A4988)',
+    description: 'An A4988 driver turns a stepper motor one revolution each way: one pulse on STEP = one step.',
+    code: `// A4988 stepper driver: every pulse on STEP moves the motor one step
+// (1.8 degrees, 200 steps per turn); DIR sets the direction.
+// The motor runs from the 12 V supply on VMOT, the driver's logic from 5 V.
+// RESET is wired to SLEEP to keep the driver awake.
+const int STEP_PIN = 3;
+const int DIR_PIN = 4;
+const int STEPS_PER_TURN = 200;
+
+void setup() {
+  pinMode(STEP_PIN, OUTPUT);
+  pinMode(DIR_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void turn(bool clockwise, int stepDelayUs) {
+  digitalWrite(DIR_PIN, clockwise ? HIGH : LOW);
+  for (int i = 0; i < STEPS_PER_TURN; i++) {
+    digitalWrite(STEP_PIN, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(STEP_PIN, LOW);
+    delayMicroseconds(stepDelayUs);
+  }
+}
+
+void loop() {
+  Serial.println("One turn clockwise");
+  turn(true, 10000);
+  delay(1000);
+  Serial.println("One turn back, faster");
+  turn(false, 4000);
+  delay(1000);
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'driver1', type: 'a4988', x: 300, y: 100 },
+      { id: 'stepper1', type: 'stepper-motor', x: 430, y: -4 },
+      { id: 'psu1', type: 'power-supply', props: { voltage: 12, currentLimit: 2 }, pinAt: ['-', 179, 330] },
+    ],
+    wires: [
+      ['uno1:3', 'driver1:STEP', ORANGE, [[227, -10], [367.2, -10]]],
+      ['uno1:4', 'driver1:DIR', YELLOW, [[217.5, -20], [376.8, -20]]],
+      ['driver1:RESET', 'driver1:SLEEP', GREEN, [[348, 96], [357.6, 96]]],
+      ['uno1:GND.1', 'driver1:GND.2', BLACK, [[115.5, -40], [400, -40], [400, 165], [376.8, 165]]],
+      ['uno1:5V', 'driver1:VDD', RED, [[160, 215], [-20, 215], [-20, -50], [410, -50], [410, 175], [367.2, 175]]],
+      ['driver1:1B', 'stepper1:A-', BLUE, [[357.6, 185], [496.8, 185]]],
+      ['driver1:1A', 'stepper1:A+', BLUE, [[348, 192], [506.4, 192]]],
+      ['driver1:2A', 'stepper1:B+', GREEN, [[338.4, 199], [516, 199]]],
+      ['driver1:2B', 'stepper1:B-', GREEN, [[328.8, 206], [525.6, 206]]],
+      ['driver1:VMOT', 'psu1:+', RED, [[309.6, 345], [150.2, 345]]],
+      ['psu1:-', 'uno1:GND.3', BLACK],
+    ],
+  },
+  {
+    name: 'Shift register (74HC595)',
+    description: 'A 74HC595 drives 8 LEDs from 3 Arduino pins, counting up in binary.',
+    code: `// The 74HC595 turns serial data into 8 parallel outputs.
+// shiftOut() sends 8 bits on DS (data) while pulsing SH_CP (clock);
+// a pulse on ST_CP (latch) then copies them to the outputs Q0-Q7 at once.
+// OE (output enable) is active LOW; MR (reset) is tied to 5V.
+const int DATA_PIN = 7;   // DS
+const int OE_PIN = 8;     // OE
+const int LATCH_PIN = 9;  // ST_CP
+const int CLOCK_PIN = 10; // SH_CP
+
+void setup() {
+  pinMode(DATA_PIN, OUTPUT);
+  pinMode(OE_PIN, OUTPUT);
+  pinMode(LATCH_PIN, OUTPUT);
+  pinMode(CLOCK_PIN, OUTPUT);
+  digitalWrite(OE_PIN, LOW);  // outputs on
+}
+
+void loop() {
+  // Count 0..255: the rightmost LED is bit 0 (Q0)
+  for (int value = 0; value < 256; value++) {
+    digitalWrite(LATCH_PIN, LOW);
+    shiftOut(DATA_PIN, CLOCK_PIN, MSBFIRST, value);
+    digitalWrite(LATCH_PIN, HIGH);
+    delay(200);
+  }
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'breadboard1', type: 'breadboard-half', x: 300, y: -60 },
+      { id: 'ic1', type: '74hc595', on: ['VCC', 'breadboard1', 'e2'] },
+      ...[7, 6, 5, 4, 3, 2, 1, 0].flatMap((bit, i) => [
+        { id: `led${bit}`, type: 'led', props: { color: ['red', 'yellow', 'green', 'blue'][bit % 4] }, on: ['C', 'breadboard1', `f${13 + 2 * i}`] as [string, string, string] },
+        { id: `r${bit}`, type: 'resistor', rotate: 90 as Rotation, props: { value: 220 }, on: ['1', 'breadboard1', `g${13 + 2 * i}`] as [string, string, string] },
+      ]),
+    ],
+    wires: [
+      ['uno1:10', 'breadboard1:b7', GREEN, [[153.5, -90], [col(300, 7), -90]]],
+      ['uno1:9', 'breadboard1:b6', BLUE, [[163, -80], [col(300, 6), -80]]],
+      ['uno1:8', 'breadboard1:b5', ORANGE, [[173, -70], [col(300, 5), -70]]],
+      ['uno1:7', 'breadboard1:b4', YELLOW, [[189, -60], [col(300, 4), -60]]],
+      ['breadboard1:a2', 'breadboard1:tp.2', RED],
+      ['breadboard1:a8', 'breadboard1:tp.8', RED],
+      ['breadboard1:j9', 'breadboard1:bn.9', BLACK],
+      ['uno1:5V', 'breadboard1:tp.1', RED, [[160, 215], [295, 215], [295, -36]]],
+      ['uno1:GND.2', 'breadboard1:bn.1', BLACK, [[169.5, 205], [305, 205], [305, 117.6]]],
+      ...[8, 7, 6, 5, 4, 3, 2].map(
+        (c, i) =>
+          [`breadboard1:j${c}`, `breadboard1:j${14 + 2 * i}`, YELLOW, [[col(300, c), 140 + 6 * i], [col(300, 14 + 2 * i), 140 + 6 * i]]] as [string, string, string, [number, number][]],
+      ),
+      ['breadboard1:c3', 'breadboard1:i28', YELLOW, [[590, 2.4], [590, 79.2]]],
+    ],
+  },
+  {
+    name: '555 blinker (no Arduino)',
+    description: 'The classic 555 astable circuit flashes an LED about 1.5 times a second, no code needed.',
+    code: `// This circuit has no Arduino: the 555 timer does the blinking.
+// The capacitor charges through R1 + R2 until it reaches 2/3 of the
+// supply (THR), then discharges through R2 into DIS until it falls to 1/3
+// (TRIG), over and over. Frequency = 1.44 / ((R1 + 2*R2) * C) ≈ 1.5 Hz.
+// Change R2 or C in the inspector to blink faster or slower.
+void setup() {}
+void loop() {}
+`,
+    parts: [
+      { id: 'bat1', type: 'battery-9v', x: 0, y: 60 },
+      { id: 'breadboard1', type: 'breadboard-half', x: 100, y: 0 },
+      { id: 'ic1', type: 'ne555', on: ['VCC', 'breadboard1', 'e10'] },
+      { id: 'r1', type: 'resistor', props: { value: 1000 }, on: ['1', 'breadboard1', 'b5'] },
+      { id: 'r2', type: 'resistor', props: { value: 47000 }, on: ['1', 'breadboard1', 'c11'] },
+      { id: 'c1', type: 'capacitor-electrolytic', rotate: 180, props: { value: 1e-5, rating: 16 }, on: ['+', 'breadboard1', 'j17'] },
+      { id: 'r3', type: 'resistor', props: { value: 470 }, on: ['1', 'breadboard1', 'h6'] },
+      { id: 'led1', type: 'led', props: { color: 'red' }, on: ['C', 'breadboard1', 'g5'] },
+    ],
+    wires: [
+      ['bat1:+', 'breadboard1:tp.1', RED, [[18.4, 24]]],
+      ['bat1:-', 'breadboard1:bn.1', BLACK, [[37.6, 40], [90, 40], [90, 177.6]]],
+      ['breadboard1:tp.29', 'breadboard1:bp.29', RED, [[395, 24], [395, 168]]],
+      ['breadboard1:tn.29', 'breadboard1:bn.29', BLACK, [[402, 14.4], [402, 177.6]]],
+      ['breadboard1:a5', 'breadboard1:tp.5', RED],
+      ['breadboard1:a10', 'breadboard1:tp.10', RED],
+      ['breadboard1:d12', 'breadboard1:d17', BLUE],
+      ['breadboard1:e17', 'breadboard1:f17', BLUE],
+      ['breadboard1:g11', 'breadboard1:g17', BLUE],
+      ['breadboard1:i18', 'breadboard1:bn.20', BLACK, [[col(100, 20), 139.2]]],
+      ['breadboard1:j10', 'breadboard1:bn.10', BLACK],
+      ['breadboard1:j13', 'breadboard1:bp.13', RED],
+      ['breadboard1:j5', 'breadboard1:bn.5', BLACK],
+    ],
+  },
+  {
+    name: 'RGB LED strip (WS2812)',
+    description: 'A rainbow scrolls along a strip of 16 addressable RGB LEDs (Adafruit NeoPixel library).',
+    code: `// WS2812 ("NeoPixel") LEDs are daisy-chained: one data pin controls them all.
+// Each LED can draw up to 60 mA at full white, so long strips need their
+// own 5 V supply; here the brightness is turned down to stay within USB power.
+#include <Adafruit_NeoPixel.h>
+
+const int DATA_PIN = 6;
+const int NUM_LEDS = 16;  // match the "LEDs" setting of the strip
+
+Adafruit_NeoPixel strip(NUM_LEDS, DATA_PIN, NEO_GRB + NEO_KHZ800);
+
+void setup() {
+  strip.begin();
+  strip.setBrightness(60);  // 0..255
+}
+
+void loop() {
+  // Shift the rainbow's starting hue a little each frame
+  for (long hue = 0; hue < 65536; hue += 2048) {
+    strip.rainbow(hue);
+    strip.show();
+    delay(30);
+  }
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'strip1', type: 'ws2812-strip', props: { count: 16 }, x: 320, y: -80 },
+    ],
+    wires: [
+      ['uno1:6', 'strip1:DIN', GREEN, [[198.5, -60.8]]],
+      ['uno1:GND.1', 'strip1:GND', BLACK, [[115.5, -70.4]]],
+      ['uno1:5V', 'strip1:5V', RED, [[160, 215], [300, 215], [300, -51.2]]],
+    ],
+  },
+  {
+    name: 'Matrix keypad',
+    description: 'Read a 4×4 keypad with the Keypad library; type 1234 then # to unlock.',
+    code: `// A matrix keypad connects a row wire to a column wire when a key is pressed.
+// The Keypad library scans the rows and columns to find which key it is.
+// Click the keys while the simulation runs. * clears, # checks the code.
+#include <Keypad.h>
+
+const byte ROWS = 4;
+const byte COLS = 4;
+char keys[ROWS][COLS] = {
+  {'1', '2', '3', 'A'},
+  {'4', '5', '6', 'B'},
+  {'7', '8', '9', 'C'},
+  {'*', '0', '#', 'D'},
+};
+byte rowPins[ROWS] = {9, 8, 7, 6};  // R1..R4
+byte colPins[COLS] = {5, 4, 3, 2};  // C1..C4
+Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
+
+const String SECRET = "1234";
+String entered = "";
+
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+  Serial.println("Type the code, then press #");
+}
+
+void loop() {
+  char key = keypad.getKey();
+  if (!key) return;
+  Serial.print("Key: ");
+  Serial.println(key);
+  if (key == '*') {
+    entered = "";
+    digitalWrite(LED_BUILTIN, LOW);
+    Serial.println("Cleared");
+  } else if (key == '#') {
+    if (entered == SECRET) {
+      Serial.println("Unlocked!");
+      digitalWrite(LED_BUILTIN, HIGH);
+    } else {
+      Serial.println("Wrong code");
+    }
+    entered = "";
+  } else {
+    entered += key;
+  }
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'keypad1', type: 'membrane-keypad', x: 300, y: -400 },
+    ],
+    wires: (
+      [
+        ['9', 'R1'],
+        ['8', 'R2'],
+        ['7', 'R3'],
+        ['6', 'R4'],
+        ['5', 'C1'],
+        ['4', 'C2'],
+        ['3', 'C3'],
+        ['2', 'C4'],
+      ] as const
+    ).map(([pin, key], i) => {
+      const x = { '9': 163, '8': 173, '7': 189, '6': 198.5, '5': 208, '4': 217.5, '3': 227, '2': 236.5 }[pin];
+      const kx = [400, 410, 419.5, 429, 438.5, 448, 457.75, 467.5][i];
+      const y = -55 + 5 * i;
+      return [`uno1:${pin}`, `keypad1:${key}`, i < 4 ? ORANGE : BLUE, [[x, y], [kx, y]]] as [string, string, string, [number, number][]];
+    }),
+  },
+  {
+    name: 'IR remote',
+    description: 'Decode the buttons of an infrared remote with the IRremote library.',
+    code: `// The IR receiver turns the remote's 38 kHz light pulses into a digital
+// signal; the IRremote library decodes it (NEC protocol).
+// Click the remote's buttons while the simulation runs.
+// POWER toggles the built-in LED; holding a button sends repeat codes.
+#include <IRremote.hpp>
+
+const int IR_PIN = 2;
+bool ledOn = false;
+
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+  IrReceiver.begin(IR_PIN);
+  Serial.println("Press a button on the remote");
+}
+
+const char *buttonName(uint8_t command) {
+  switch (command) {
+    case 0xA2: return "POWER";
+    case 0xE2: return "MENU";
+    case 0x22: return "TEST";
+    case 0x02: return "PLUS";
+    case 0xC2: return "BACK";
+    case 0xE0: return "PREV";
+    case 0xA8: return "PLAY";
+    case 0x90: return "NEXT";
+    case 0x98: return "MINUS";
+    case 0xB0: return "C";
+    case 0x68: return "0";
+    case 0x30: return "1";
+    case 0x18: return "2";
+    case 0x7A: return "3";
+    case 0x10: return "4";
+    case 0x38: return "5";
+    case 0x5A: return "6";
+    case 0x42: return "7";
+    case 0x4A: return "8";
+    case 0x52: return "9";
+    default: return "?";
+  }
+}
+
+void loop() {
+  if (!IrReceiver.decode()) return;
+  uint8_t command = IrReceiver.decodedIRData.command;
+  if (IrReceiver.decodedIRData.flags & IRDATA_FLAGS_IS_REPEAT) {
+    Serial.println("  (repeat)");
+  } else {
+    Serial.print("Button: ");
+    Serial.print(buttonName(command));
+    Serial.print("  code 0x");
+    Serial.println(command, HEX);
+    if (command == 0xA2) {
+      ledOn = !ledOn;
+      digitalWrite(LED_BUILTIN, ledOn);
+    }
+  }
+  IrReceiver.resume();
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'ir1', type: 'ir-receiver', x: 330, y: 100 },
+      { id: 'remote1', type: 'ir-remote', x: 450, y: -140 },
+    ],
+    wires: [
+      ['uno1:5V', 'ir1:VCC', RED, [[160, 215], [360.6, 215]]],
+      ['uno1:GND.2', 'ir1:GND', BLACK, [[169.5, 205], [351, 205]]],
+      ['uno1:2', 'ir1:DAT', GREEN, [[236.5, -10], [390, -10], [390, 225], [370.2, 225]]],
+    ],
+  },
+  {
+    name: 'RFID reader (RC522)',
+    description: 'Read the UID of an RFID card or key fob with the MFRC522 library; pick the tag in the inspector.',
+    code: `// The RC522 talks to the Arduino over SPI (pins 13, 12, 11 + SDA on 10).
+// Select the reader and choose a tag under "Tag on reader" in the inspector
+// while the simulation runs: the white card is allowed, the fob is not.
+#include <SPI.h>
+#include <MFRC522.h>
+
+const int SS_PIN = 10;
+const int RST_PIN = 9;
+MFRC522 rfid(SS_PIN, RST_PIN);
+
+const byte ALLOWED[4] = {0xA3, 0x5F, 0x12, 0x9C};  // the white card
+
+void setup() {
+  Serial.begin(9600);
+  SPI.begin();
+  rfid.PCD_Init();
+  Serial.println("Hold a tag over the reader...");
+}
+
+void loop() {
+  if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
+
+  Serial.print("Tag UID:");
+  bool allowed = rfid.uid.size == 4;
+  for (byte i = 0; i < rfid.uid.size; i++) {
+    Serial.print(rfid.uid.uidByte[i] < 0x10 ? " 0" : " ");
+    Serial.print(rfid.uid.uidByte[i], HEX);
+    if (i < 4 && rfid.uid.uidByte[i] != ALLOWED[i]) allowed = false;
+  }
+  Serial.println();
+  Serial.println(allowed ? "Access granted" : "Access denied");
+
+  rfid.PICC_HaltA();  // wait for the next tag
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'rfid1', type: 'rfid-rc522', props: { tag: 'none' }, x: 330, y: -150 },
+    ],
+    wires: [
+      ['uno1:GND.1', 'rfid1:GND', BLACK, [[115.5, -33], [387.6, -33]]],
+      ['uno1:13', 'rfid1:SCK', GREEN, [[125, -28], [349.2, -28]]],
+      ['uno1:12', 'rfid1:MISO', BLUE, [[134.5, -23], [368.4, -23]]],
+      ['uno1:11', 'rfid1:MOSI', ORANGE, [[144, -18], [358.8, -18]]],
+      ['uno1:10', 'rfid1:SDA', YELLOW, [[153.5, -13], [339.6, -13]]],
+      ['uno1:9', 'rfid1:RST', '#8e24aa', [[163, -8], [397.2, -8]]],
+      ['uno1:3.3V', 'rfid1:3.3V', RED, [[150, 225], [420, 225], [420, -37]]],
+    ],
+  },
+);

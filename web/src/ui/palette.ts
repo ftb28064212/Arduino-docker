@@ -2,7 +2,7 @@ import { createPartElement, PARTS, type PartDef } from '../circuit/parts';
 
 const PREVIEW_W = 84;
 const PREVIEW_H = 52;
-const CATEGORIES: PartDef['category'][] = ['Boards', 'Basic', 'Power', 'Input', 'Output', 'Semiconductors', 'Relays', 'Sensors', 'Displays'];
+const CATEGORIES: PartDef['category'][] = ['Boards', 'Basic', 'Power', 'Input', 'Output', 'Sensors', 'Displays', 'Motors', 'Semiconductors', 'ICs', 'Relays'];
 
 /** Component palette: drag a tile onto the canvas (or click it) to add a part. */
 export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): { setBoardPresent(present: boolean): void } {

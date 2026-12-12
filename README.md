@@ -147,6 +147,7 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
 5. **Simulate.** **▶ Start Simulation** compiles the sketch and runs it. While it runs you can:
    - press buttons, flip switches and turn knobs on the canvas,
    - select a sensor to change its reading (light level, temperature, distance, motion, tilt), or the power supply to turn its voltage,
+   - click keys on the keypad or buttons on the IR remote, or select the RFID reader to hold a card or fob over it,
    - hover over a pin to see its voltage,
    - read and send text in the **Serial Monitor**,
    - hear `tone()` on the buzzer.
@@ -154,7 +155,9 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
    The circuit is locked while the simulation runs; stop it to edit again.
 6. **Save.** **Save** (Ctrl+S) stores the project on the server, in the `/data` volume, and **Open** lists saved projects. **File ▾** downloads or imports projects as JSON, and also exports the sketch or the compiled `.hex`. The current project is also autosaved in the browser.
 
-**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino) and Relays & power supply.
+**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino), Relays & power supply, DC motor (TA6586), Stepper motor (A4988), Shift register (74HC595), 555 blinker (no Arduino), RGB LED strip (WS2812), Matrix keypad, IR remote and RFID reader (RC522).
+
+These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel and IRremote. Install others from **Libraries**.
 
 ### Components
 
@@ -164,13 +167,15 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
 | Basic | Breadboard (half / full), resistor, ceramic capacitor (10 pF – 1 µF), electrolytic capacitor (1 µF – 2200 µF, polarized) |
 | Power | 9V battery, AA battery pack (1–4 cells), CR2032 coin cell, bench power supply (1–12 V, adjustable while running, current limit 100 mA – 3 A, live V/A readout) |
 | Semiconductors | Diodes (1N4148, 1N4007, 1N5819 Schottky), Zener diodes (3.3 / 5.1 / 9.1 / 12 V), NPN (2N2222, 2N3904, TIP120 Darlington), PNP (2N3906, TIP125), N-MOSFET (2N7000, IRLZ44N), P-MOSFET (BS250, IRF9540N) |
+| ICs | All three straddle a breadboard's middle channel. **555 timer:** makes pulses without a microcontroller, such as blinking an LED or making a tone (astable), a timed one-shot delay (monostable) or PWM. **74HC595 shift register:** adds 8 outputs (LEDs, 7-segment digits) using 3 Arduino pins; chips can be chained for more. **TA6586 H-bridge:** runs a DC motor forwards and backwards from two pins, with PWM for speed, brake and coast. |
+| Motors | DC motor (3–6 V, with back-EMF and inertia; put a flag or fan on the shaft to see direction and speed, with a live RPM readout), bipolar stepper motor (200 steps per turn, works with any driver), A4988 stepper driver (STEP/DIR, 1/2–1/16 microstepping, 8–35 V motor supply) |
 | Relays | 5V relay module (active HIGH or LOW, COM/NO/NC), DC solid-state relay (3–32 V input) |
-| Output | LED (7 colors), RGB LED (common anode/cathode), LED bar graph, piezo buzzer (passive/active), servo |
-| Input | Pushbutton (2 sizes), slide switch, 8× DIP switch, potentiometer, slide potentiometer, analog joystick |
-| Sensors | Photoresistor (LDR) module, NTC temperature module, HC-SR04 ultrasonic, PIR motion, tilt switch |
+| Output | LED (7 colors), RGB LED (common anode/cathode), LED bar graph, WS2812 RGB LED strip (NeoPixel, 1–144 LEDs), piezo buzzer (passive/active), servo |
+| Input | Pushbutton (2 sizes), slide switch, 8× DIP switch, potentiometer, slide potentiometer, analog joystick, 4×4 / 4×3 matrix keypad, IR remote control (NEC; every IR receiver in the circuit picks it up, no wiring) |
+| Sensors | Photoresistor (LDR) module, bare photoresistor, NTC temperature module, HC-SR04 ultrasonic, PIR motion, tilt switch, IR receiver (38 kHz), MFRC522 RFID reader with a MIFARE Classic 1K card and key fob (SPI; read and write) |
 | Displays | 16×2 LCD (HD44780, parallel 4/8-bit), 7-segment digit |
 
-Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard, capacitors, diodes, transistors, batteries, relays and power supply are custom elements.
+Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard, capacitors, diodes, transistors, batteries, relays, power supply, bare photoresistor, DC motor, DIP chips, A4988, WS2812 strip and RFID reader are custom elements.
 
 ## Architecture
 
@@ -198,7 +203,8 @@ Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-el
 | `web/src/sim/board.ts` | Arduino pins ↔ circuit (output drivers, pull-ups, ADC inputs, reset) |
 | `web/src/sim/models.ts`, `lcd.ts` | Behaviour of the digital and sensor parts |
 | `web/src/sim/analog.ts` | Capacitors, diodes, transistors, batteries, power supply, relays |
-| `web/src/circuit/svg-parts.ts` | Graphics for the custom parts |
+| `web/src/sim/devices.ts` | Motors, stepper driver, 555, 74HC595, TA6586, WS2812, IR, RFID (SPI) |
+| `web/src/circuit/svg-parts.ts`, `svg-devices.ts` | Graphics for the custom parts |
 | `server/server.js` | Static files, compile API, project storage, library manager |
 
 How the simulation works: every time the firmware writes to a port, the circuit is solved again at that exact CPU cycle. Output pins are modelled as 5 V or 0 V behind about 25 Ω, `INPUT_PULLUP` as a 35 kΩ pull-up, diodes and transistors as piecewise-linear elements (cut-off / active / saturation for bipolar transistors, a gate-controlled resistance for MOSFETs), and capacitors with a backward-Euler companion model stepped every 20 µs while their voltages change. The solved voltages are fed back to the input pins (through a Schmitt trigger) and to the ADC. Because each topology's LU factorisation is cached, a pin toggle usually costs only one forward/back substitution, which keeps PWM, `tone()`, `pulseIn()` and LCD bit-banging accurate.
@@ -233,10 +239,10 @@ For hot reload, run `npm run dev` in `web/` (port 5173, with `/api` proxied to t
 | `COMPILE_TIMEOUT_MS` | `120000` | Time limit for one compile |
 | `ALLOW_LIBRARY_INSTALL` | `true` | Set to `false` to stop users installing libraries from the UI |
 
-Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`) and `ARDUINO_LIBRARIES` (default `"Servo LiquidCrystal"`), for example `docker build --build-arg ARDUINO_LIBRARIES="Servo LiquidCrystal Stepper" .`
+Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`) and `ARDUINO_LIBRARIES` (a comma-separated list, default `"Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote"`), for example `docker build --build-arg ARDUINO_LIBRARIES="Servo,LiquidCrystal,Adafruit NeoPixel" .`
 
 ## Limitations
 
-- A circuit holds one Arduino (Uno or Nano). While it has one, the board tiles in the palette are greyed out; delete the board to switch to the other kind. Projects saved before this rule that contain several boards still open, and the first board is the one simulated. I²C and SPI buses exist on the MCU, but no I²C or SPI parts are modelled yet, so sketches using `Wire` see no devices.
-- Transistor and diode models are simplified (piecewise linear), which is right for switching and biasing but not for analog amplifier design. There are no inductors, motors or AC sources yet.
+- A circuit holds one Arduino (Uno or Nano). While it has one, the board tiles in the palette are greyed out; delete the board to switch to the other kind. Projects saved before this rule that contain several boards still open, and the first board is the one simulated. The RFID reader is the only SPI part, and it must be wired to the hardware SPI pins (D13 SCK, D11 MOSI, D12 MISO). No I²C parts are modelled yet, so sketches using `Wire` see no devices. The RFID reader emulates the commands the MFRC522 library uses to find tags, read their UID and read or write blocks; key authentication always succeeds.
+- Transistor and diode models are simplified (piecewise linear), which is right for switching and biasing but not for analog amplifier design. Motors are modelled electrically (winding resistance and back-EMF), but coil inductance and flyback spikes are not, so a missing flyback diode goes unnoticed. There are no inductors or AC sources yet. The 555 is a behavioural model (thresholds at ⅓ and ⅔ of CTRL), and the IR link only carries the NEC protocol.
 - The server compiles code submitted by whoever can reach it. Run it on a trusted network, or put authentication in front of it, before exposing it to the internet.

@@ -41,6 +41,22 @@ import {
   zenerModel,
 } from '../sim/analog';
 import { formatFarads } from './svg-parts';
+import './svg-devices';
+import {
+  a4988Model,
+  dcMotorModel,
+  hc595Model,
+  irReceiverModel,
+  irRemoteModel,
+  keypadModel,
+  ldrModel,
+  mfrc522Model,
+  ne555Model,
+  RFID_TAGS,
+  stepperMotorModel,
+  ta6586Model,
+  ws2812Model,
+} from '../sim/devices';
 
 export interface PropDef {
   key: string;
@@ -60,7 +76,18 @@ export interface PropDef {
 export interface PartDef {
   type: string;
   label: string;
-  category: 'Boards' | 'Basic' | 'Power' | 'Semiconductors' | 'Relays' | 'Input' | 'Output' | 'Sensors' | 'Displays';
+  category:
+    | 'Boards'
+    | 'Basic'
+    | 'Power'
+    | 'Semiconductors'
+    | 'ICs'
+    | 'Relays'
+    | 'Motors'
+    | 'Input'
+    | 'Output'
+    | 'Sensors'
+    | 'Displays';
   tag: string;
   description: string;
   defaults: Record<string, any>;
@@ -570,7 +597,235 @@ const ANALOG_PARTS: PartDef[] = [
     isolated: [['IN+', 'IN-'], ['L1', 'L2']],
   },
 ];
-PARTS.push(...ANALOG_PARTS);
+
+/** DIP chips: pin names in pin-number order (pin 1 first). */
+const dip = (label: string, pins: string[], labels?: Record<string, string>) => (el: any) =>
+  (el.props = { label, pins, labels });
+
+const DEVICE_PARTS: PartDef[] = [
+  {
+    type: 'ldr',
+    label: 'Photoresistor',
+    category: 'Sensors',
+    tag: 'sim-ldr',
+    description:
+      'Bare light-dependent resistor: about 15 kΩ at 10 lux, a few hundred Ω in bright light. Use it with a 10 kΩ resistor as a voltage divider and read it with analogRead().',
+    defaults: { lux: 500 },
+    props: [{ key: 'lux', label: 'Light', type: 'range', min: 0.1, max: 2000, step: 0.1, unit: 'lux', live: true }],
+    model: ldrModel,
+  },
+  {
+    type: 'membrane-keypad',
+    label: 'Matrix keypad',
+    category: 'Input',
+    tag: 'wokwi-membrane-keypad',
+    description:
+      '4×4 (or 4×3) membrane keypad. A key connects its row pin (R1–R4) to its column pin (C1–C4); scan it with the Keypad library.',
+    defaults: { columns: '4' },
+    props: [{ key: 'columns', label: 'Columns', type: 'select', options: [['4', '4 × 4 (with A–D)'], ['3', '4 × 3']] }],
+    apply: (el, p) => {
+      el.columns = String(p.columns);
+      el.connector = true;
+    },
+    pinLabels: { R1: 'Row 1', R2: 'Row 2', R3: 'Row 3', R4: 'Row 4', C1: 'Column 1', C2: 'Column 2', C3: 'Column 3', C4: 'Column 4' },
+    model: keypadModel,
+  },
+  {
+    type: 'ir-remote',
+    label: 'IR remote',
+    category: 'Input',
+    tag: 'wokwi-ir-remote',
+    description:
+      'Infrared remote control (NEC protocol, address 0). Click its buttons while the simulation runs; every IR receiver in the circuit picks up the signal. No wiring needed.',
+    defaults: {},
+    model: irRemoteModel,
+  },
+  {
+    type: 'ir-receiver',
+    label: 'IR receiver',
+    category: 'Sensors',
+    tag: 'wokwi-ir-receiver',
+    description:
+      '38 kHz infrared receiver (like the VS1838B). DAT idles HIGH and goes LOW while IR light arrives; decode it with the IRremote library.',
+    defaults: {},
+    pinLabels: { GND: 'GND', VCC: '+5V', DAT: 'Data out (active LOW)' },
+    model: irReceiverModel,
+  },
+  {
+    type: 'rfid-rc522',
+    label: 'RFID reader (RC522)',
+    category: 'Sensors',
+    tag: 'sim-rfid',
+    description:
+      'MFRC522 13.56 MHz RFID reader with a MIFARE Classic 1K card and key fob. Wire SCK → D13, MOSI → D11, MISO → D12, SDA → D10, RST → D9, 3.3V and GND, then pick a tag to hold over the reader. Use the MFRC522 library.',
+    defaults: { tag: 'none' },
+    props: [
+      {
+        key: 'tag',
+        label: 'Tag on reader',
+        type: 'select',
+        options: [['none', 'None'], ...Object.entries(RFID_TAGS).map(([k, t]) => [k, `${t.label} (UID ${t.uid.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ')})`] as [string, string])],
+        live: true,
+      },
+    ],
+    apply: setProps,
+    pinLabels: {
+      SDA: 'SPI chip select (SS)',
+      SCK: 'SPI clock → D13',
+      MOSI: 'SPI data in → D11',
+      MISO: 'SPI data out → D12',
+      IRQ: 'Interrupt (not used)',
+      GND: 'GND',
+      RST: 'Reset (active LOW)',
+      '3.3V': '+3.3V supply',
+    },
+    model: mfrc522Model,
+  },
+  {
+    type: 'ws2812-strip',
+    label: 'RGB LED strip (WS2812)',
+    category: 'Output',
+    tag: 'sim-ws2812',
+    description:
+      'Addressable RGB LEDs (NeoPixel). Each LED can show any colour; control them all from one data pin with the Adafruit NeoPixel library. Each LED draws up to 60 mA at full white.',
+    defaults: { count: 8 },
+    props: [{ key: 'count', label: 'LEDs', type: 'number', min: 1, max: 144, step: 1, presets: [1, 8, 16, 30, 60] }],
+    apply: (el, p) => (el.props = { count: Math.max(1, Math.min(144, Math.round(Number(p.count) || 8))) }),
+    pinLabels: { GND: 'GND', DIN: 'Data in', '5V': '+5V' },
+    model: ws2812Model,
+  },
+  {
+    type: 'dc-motor',
+    label: 'DC motor',
+    category: 'Motors',
+    tag: 'sim-dc-motor',
+    description:
+      'Small 3–6 V hobby motor. Never drive it straight from an Arduino pin: use a transistor/MOSFET with a flyback diode, or a motor driver such as the TA6586. Add a flag or fan to the shaft to see it spin.',
+    defaults: { attachment: 'fan' },
+    props: [{ key: 'attachment', label: 'On the shaft', type: 'select', options: [['none', 'Nothing'], ['flag', 'Flag'], ['fan', 'Fan']], live: true }],
+    apply: setProps,
+    pinLabels: { '+': 'Motor +', '-': 'Motor −' },
+    model: dcMotorModel,
+  },
+  {
+    type: 'stepper-motor',
+    label: 'Stepper motor',
+    category: 'Motors',
+    tag: 'wokwi-stepper-motor',
+    description:
+      'Bipolar stepper motor, 200 steps per turn (1.8° per step). Drive its two coils (A and B) with an A4988 driver or two H-bridges.',
+    defaults: {},
+    apply: (el) => (el.size = 17),
+    pinLabels: { 'A-': 'Coil A −', 'A+': 'Coil A +', 'B+': 'Coil B +', 'B-': 'Coil B −' },
+    model: stepperMotorModel,
+  },
+  {
+    type: 'a4988',
+    label: 'Stepper driver (A4988)',
+    category: 'Motors',
+    tag: 'sim-a4988',
+    description:
+      'Stepper motor driver: each pulse on STEP moves the motor one step, DIR sets the direction. Motor supply 8–35 V on VMOT, logic 5 V on VDD. MS1–MS3 select 1/2 to 1/16 microsteps.',
+    defaults: {},
+    internal: () => [['GND', 'GND.2']],
+    pinLabels: {
+      EN: 'Enable (active LOW)',
+      MS1: 'Microstep select 1',
+      MS2: 'Microstep select 2',
+      MS3: 'Microstep select 3',
+      RESET: 'Reset (active LOW)',
+      SLEEP: 'Sleep (active LOW)',
+      STEP: 'Step pulse',
+      DIR: 'Direction',
+      VMOT: 'Motor supply (8–35 V)',
+      GND: 'GND',
+      'GND.2': 'GND',
+      '2B': 'Coil B −',
+      '2A': 'Coil B +',
+      '1A': 'Coil A +',
+      '1B': 'Coil A −',
+      VDD: 'Logic supply (3–5.5 V)',
+    },
+    model: a4988Model,
+  },
+  {
+    type: 'ne555',
+    label: '555 timer',
+    category: 'ICs',
+    tag: 'sim-dip',
+    description:
+      'Timer IC. Its primary use is making pulses without a microcontroller: blinking an LED or making a tone (astable), a timed one-shot delay (monostable), or PWM. Supply 4.5–15 V.',
+    defaults: {},
+    apply: dip('NE555', ['GND', 'TRIG', 'OUT', 'RESET', 'CTRL', 'THR', 'DIS', 'VCC']),
+    pinLabels: {
+      GND: '1: GND',
+      TRIG: '2: Trigger (starts when below ⅓ VCC)',
+      OUT: '3: Output',
+      RESET: '4: Reset (active LOW; tie to VCC)',
+      CTRL: '5: Control voltage (⅔ VCC)',
+      THR: '6: Threshold (stops when above ⅔ VCC)',
+      DIS: '7: Discharge',
+      VCC: '8: Supply (4.5–15 V)',
+    },
+    model: ne555Model,
+  },
+  {
+    type: '74hc595',
+    label: 'Shift register (74HC595)',
+    category: 'ICs',
+    tag: 'sim-dip',
+    description:
+      '8-bit serial-in, parallel-out shift register. Its primary use is adding 8 extra outputs (LEDs, 7-segment displays) using only 3 Arduino pins; chain several for more. Use shiftOut() on DS and SH_CP, then pulse ST_CP.',
+    defaults: {},
+    apply: dip('74HC595', ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'GND', 'Q7S', 'MR', 'SH_CP', 'ST_CP', 'OE', 'DS', 'Q0', 'VCC']),
+    pinLabels: {
+      Q0: '15: Output 0',
+      Q1: '1: Output 1',
+      Q2: '2: Output 2',
+      Q3: '3: Output 3',
+      Q4: '4: Output 4',
+      Q5: '5: Output 5',
+      Q6: '6: Output 6',
+      Q7: '7: Output 7',
+      GND: '8: GND',
+      Q7S: "9: Serial out (to the next chip's DS)",
+      MR: '10: Master reset (active LOW; tie to 5V)',
+      SH_CP: '11: Shift clock (SRCLK)',
+      ST_CP: '12: Latch clock (RCLK)',
+      OE: '13: Output enable (active LOW; tie to GND)',
+      DS: '14: Serial data in',
+      VCC: '16: Supply (2–6 V)',
+    },
+    model: hc595Model,
+  },
+  {
+    type: 'ta6586',
+    label: 'Motor driver (TA6586)',
+    category: 'ICs',
+    tag: 'sim-dip',
+    description:
+      'H-bridge motor driver IC. Its primary use is running a DC motor forwards and backwards from two Arduino pins (PWM one of them for speed), up to about 5 A. FI HIGH = forward, BI HIGH = reverse, both HIGH = brake, both LOW = coast. Supply 3–14 V.',
+    defaults: {},
+    apply: dip('TA6586', ['BI', 'FI', 'GND', 'VCC', 'FO', 'FO.2', 'BO', 'BO.2'], { 'FO.2': 'FO', 'BO.2': 'BO' }),
+    internal: () => [
+      ['FO', 'FO.2'],
+      ['BO', 'BO.2'],
+    ],
+    pinLabels: {
+      BI: '1: Backward input',
+      FI: '2: Forward input',
+      GND: '3: GND',
+      VCC: '4: Supply (3–14 V)',
+      FO: '5: Forward output (to motor)',
+      'FO.2': '6: Forward output (to motor)',
+      BO: '7: Backward output (to motor)',
+      'BO.2': '8: Backward output (to motor)',
+    },
+    model: ta6586Model,
+  },
+];
+
+PARTS.push(...ANALOG_PARTS, ...DEVICE_PARTS);
 
 export const PART_MAP = new Map(PARTS.map((p) => [p.type, p]));
 

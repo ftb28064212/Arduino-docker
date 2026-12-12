@@ -1,0 +1,257 @@
+/**
+ * More custom SVG parts: bare photoresistor, DC motor (with flag/fan), DIP ICs,
+ * A4988 stepper driver, WS2812 LED strip and MFRC522 RFID reader. Pins sit on
+ * the 0.1" (9.6 px) grid so the parts plug into breadboards.
+ */
+import { define, esc, leg, P, SvgPart, type Drawing } from './svg-parts';
+
+/** Bare photoresistor (LDR): a disc with a zig-zag track and two legs. */
+export class PhotoresistorElement extends SvgPart {
+  protected draw(): Drawing {
+    const w = 26;
+    const h = 40;
+    const x1 = w / 2 - P / 2;
+    const x2 = w / 2 + P / 2;
+    let track = `M${w / 2 - 7} 5.5`;
+    for (let i = 0; i < 5; i++) track += ` h${i % 2 ? -14 : 14} v2.6`;
+    track += ' h14';
+    return {
+      w,
+      h,
+      pins: [
+        { name: '1', x: x1, y: h - 2 },
+        { name: '2', x: x2, y: h - 2 },
+      ],
+      svg: `${leg(x1, 20, x1, h - 2)}${leg(x2, 20, x2, h - 2)}
+        <circle cx="${w / 2}" cy="12" r="11" fill="#f2e3c6" stroke="#b8a37a"/>
+        <path d="${track}" fill="none" stroke="#c0392b" stroke-width="1.1"/>
+        <circle cx="${w / 2}" cy="12" r="11" fill="none" stroke="#e8d7b0" stroke-width="0.8"/>`,
+    };
+  }
+}
+
+/** Small DC motor seen from the front, with an optional flag or fan on the shaft. */
+export class DcMotorElement extends SvgPart {
+  private rotor: SVGGElement | null = null;
+  private label: SVGTextElement | null = null;
+  protected afterRender() {
+    this.rotor = this.querySelector('.rotor');
+    this.label = this.querySelector('.rpm');
+  }
+  /** Shaft angle in degrees and speed (RPM; negative = reverse), or null when stopped. */
+  set speed(s: { angle: number; rpm: number } | null) {
+    this.rotor?.setAttribute('transform', `rotate(${(s?.angle ?? 0).toFixed(1)} 40 38)`);
+    if (this.label) {
+      const rpm = s?.rpm ?? 0;
+      this.label.textContent = Math.abs(rpm) < 1 ? '' : `${rpm < 0 ? '↺' : '↻'} ${Math.abs(rpm).toFixed(0)} RPM`;
+    }
+  }
+  protected draw(p: Record<string, any>): Drawing {
+    const w = 80;
+    const h = 104;
+    const xm = 40 - P; // − terminal
+    const xp = 40 + P; // + terminal
+    const cx = 40;
+    const cy = 38;
+    let attachment = '';
+    if (p.attachment === 'flag') {
+      attachment = `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 34}" stroke="#6d4c41" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M${cx + 1} ${cy - 34} L${cx + 22} ${cy - 27} L${cx + 1} ${cy - 20} Z" fill="#e53935" stroke="#b71c1c" stroke-width="0.8"/>`;
+    } else if (p.attachment === 'fan') {
+      const blade = (a: number) =>
+        `<path d="M${cx} ${cy} C${cx - 8} ${cy - 14} ${cx - 4} ${cy - 33} ${cx + 5} ${cy - 33} C${cx + 12} ${cy - 30} ${cx + 9} ${cy - 14} ${cx} ${cy} Z"
+          fill="#42a5f5" fill-opacity="0.9" stroke="#1565c0" stroke-width="0.8" transform="rotate(${a} ${cx} ${cy})"/>`;
+      attachment = `${blade(0)}${blade(120)}${blade(240)}<circle cx="${cx}" cy="${cy}" r="5" fill="#1565c0"/>`;
+    } else {
+      attachment = `<line x1="${cx}" y1="${cy}" x2="${cx + 7}" y2="${cy}" stroke="#555" stroke-width="1.5"/>`;
+    }
+    return {
+      w,
+      h,
+      pins: [
+        { name: '-', x: xm, y: h - 2 },
+        { name: '+', x: xp, y: h - 2 },
+      ],
+      svg: `${leg(xm, 70, xm, h - 2)}${leg(xp, 70, xp, h - 2)}
+        <rect x="${xm - 3}" y="66" width="6" height="8" fill="#c9a227"/><rect x="${xp - 3}" y="66" width="6" height="8" fill="#c9a227"/>
+        <circle cx="${cx}" cy="${cy}" r="30" fill="#c7ccd1" stroke="#8a9096" stroke-width="1.5"/>
+        <circle cx="${cx}" cy="${cy}" r="24" fill="#b3b9bf"/>
+        <circle cx="${cx}" cy="${cy}" r="7" fill="#9aa1a8" stroke="#7d848b"/>
+        <text x="${xm}" y="${h - 14}" font-size="7" text-anchor="middle" fill="#333">−</text>
+        <text x="${xp}" y="${h - 14}" font-size="7" text-anchor="middle" fill="#c62828">+</text>
+        <g class="rotor">${attachment}</g>
+        <circle cx="${cx}" cy="${cy}" r="2" fill="#666"/>
+        <text class="rpm" x="${cx}" y="${cy + 26}" font-size="6.5" text-anchor="middle" fill="#263238" font-weight="bold"></text>`,
+    };
+  }
+}
+
+/**
+ * Dual in-line package. `pins` lists the pin names in pin-number order; pin 1 is
+ * bottom left (notch on the left), numbering runs counter-clockwise. The two rows
+ * are 0.3" apart, so the chip straddles a breadboard's middle channel.
+ */
+export class DipElement extends SvgPart {
+  protected draw(p: Record<string, any>): Drawing {
+    const names: string[] = p.pins ?? ['1', '2', '3', '4', '5', '6', '7', '8'];
+    const half = names.length / 2;
+    const w = (half + 1) * P;
+    const top = 22; // room for the pin names
+    const bottom = top + 3 * P;
+    const h = bottom + 22;
+    const pins = names.map((name, i) => {
+      const n = i + 1;
+      return n <= half ? { name, x: P * n, y: bottom } : { name, x: P * (names.length - n + 1), y: top };
+    });
+    const label = (pin: { name: string; x: number; y: number }) => {
+      const text = esc(p.labels?.[pin.name] ?? pin.name);
+      return pin.y === top
+        ? `<text x="${pin.x + 1.3}" y="${top - 4}" font-size="4" fill="#455a64" transform="rotate(-90 ${pin.x + 1.3} ${top - 4})">${text}</text>`
+        : `<text x="${pin.x + 1.3}" y="${bottom + 4}" font-size="4" fill="#455a64" text-anchor="end" transform="rotate(-90 ${pin.x + 1.3} ${bottom + 4})">${text}</text>`;
+    };
+    return {
+      w,
+      h,
+      pins,
+      svg: `${pins.map((pin) => `<rect x="${pin.x - 1.6}" y="${pin.y - 2.6}" width="3.2" height="5.2" fill="#c0c6cc"/>`).join('')}
+        <rect x="2" y="${top + 2}" width="${w - 4}" height="${bottom - top - 4}" rx="1.5" fill="#2b2b2b" stroke="#111"/>
+        <path d="M2 ${top + P * 1.5 - 3.5} a3.5 3.5 0 0 1 0 7" fill="#1a1a1a"/>
+        <circle cx="7" cy="${bottom - 6}" r="1.4" fill="#555"/>
+        <text x="${w / 2}" y="${(top + bottom) / 2 + 2.6}" font-size="7.5" text-anchor="middle" fill="#e0e0e0" font-family="monospace">${esc(p.label ?? '')}</text>
+        ${pins.map(label).join('')}`,
+    };
+  }
+}
+
+/** A4988 stepper driver carrier: control pins on the top row, power and coils on the bottom row. */
+export class A4988Element extends SvgPart {
+  private led: SVGElement | null = null;
+  protected afterRender() {
+    this.led = this.querySelector('.led');
+  }
+  set active(on: boolean) {
+    this.led?.setAttribute('fill', on ? '#64ffda' : '#1b3a33');
+  }
+  protected draw(): Drawing {
+    const topNames = ['EN', 'MS1', 'MS2', 'MS3', 'RESET', 'SLEEP', 'STEP', 'DIR'];
+    const bottomNames = ['VMOT', 'GND', '2B', '2A', '1A', '1B', 'VDD', 'GND.2'];
+    const w = 9 * P;
+    const top = 6;
+    const bottom = top + 5 * P;
+    const h = bottom + 6;
+    const pins = [
+      ...topNames.map((name, i) => ({ name, x: P * (i + 1), y: top })),
+      ...bottomNames.map((name, i) => ({ name, x: P * (i + 1), y: bottom })),
+    ];
+    const short = (n: string) => n.replace('RESET', 'RST').replace('SLEEP', 'SLP').replace('.2', '');
+    return {
+      w,
+      h,
+      pins,
+      svg: `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="2" fill="#1f7a4d" stroke="#145233"/>
+        ${pins.map((pin) => `<circle cx="${pin.x}" cy="${pin.y}" r="2.6" fill="#d4af37" stroke="#8a6d1d" stroke-width="0.6"/>`).join('')}
+        ${pins
+          .map((pin) => {
+            const x = pin.x + 1.2;
+            const y = pin.y === top ? top + 4 : bottom - 4;
+            return `<text x="${x}" y="${y}" font-size="3.4" text-anchor="${pin.y === top ? 'end' : 'start'}" fill="#fff" transform="rotate(-90 ${x} ${y})">${short(pin.name)}</text>`;
+          })
+          .join('')}
+        <rect x="${w / 2 - 14}" y="${top + 15}" width="28" height="${bottom - top - 30}" rx="1" fill="#222"/>
+        <text x="${w / 2}" y="${(top + bottom) / 2 + 2}" font-size="5.5" text-anchor="middle" fill="#ddd" font-family="monospace">A4988</text>
+        <circle cx="${w - 14}" cy="${(top + bottom) / 2}" r="3.2" fill="#e0e0e0" stroke="#999"/><line x1="${w - 16}" y1="${(top + bottom) / 2}" x2="${w - 12}" y2="${(top + bottom) / 2}" stroke="#666"/>
+        <circle class="led" cx="12" cy="${(top + bottom) / 2}" r="2" fill="#1b3a33"/>`,
+    };
+  }
+}
+
+/** WS2812 ("NeoPixel") LED strip with a configurable number of LEDs. */
+export class Ws2812StripElement extends SvgPart {
+  private dots: SVGElement[] = [];
+  protected afterRender() {
+    this.dots = [...this.querySelectorAll<SVGElement>('.px')];
+  }
+  /** One [r, g, b] (0-255) per LED. */
+  set colors(c: [number, number, number][]) {
+    const boost = (x: number) => Math.round(255 * Math.sqrt(x / 255)); // make dim LEDs visible
+    this.dots.forEach((dot, i) => {
+      const [r, g, b] = c[i] ?? [0, 0, 0];
+      const lit = r + g + b > 0;
+      dot.setAttribute('fill', lit ? `rgb(${boost(r)},${boost(g)},${boost(b)})` : '#f4f4f4');
+      dot.style.filter = lit ? `drop-shadow(0 0 3px rgb(${r},${g},${b}))` : '';
+    });
+  }
+  protected draw(p: Record<string, any>): Drawing {
+    const count = Math.max(1, Math.min(144, Math.round(Number(p.count) || 8)));
+    const pitch = 2 * P;
+    const x0 = 20;
+    const w = x0 + count * pitch + 4;
+    const h = 4 * P;
+    const ys = [P, 2 * P, 3 * P];
+    const names = ['GND', 'DIN', '5V'];
+    let leds = '';
+    for (let i = 0; i < count; i++) {
+      const x = x0 + i * pitch + pitch / 2;
+      leds += `<rect x="${x - 6}" y="${h / 2 - 6}" width="12" height="12" rx="1" fill="#fff" stroke="#ccc" stroke-width="0.6"/>
+        <circle class="px" cx="${x}" cy="${h / 2}" r="4.2" fill="#f4f4f4" stroke="#ddd" stroke-width="0.5"/>`;
+    }
+    return {
+      w,
+      h,
+      pins: names.map((name, i) => ({ name, x: 4, y: ys[i] })),
+      svg: `<rect x="8" y="3" width="${w - 9}" height="${h - 6}" rx="2" fill="#1c1c1c"/>
+        ${ys.map((y) => `<rect x="1" y="${y - 2}" width="10" height="4" fill="#c0c6cc"/>`).join('')}
+        ${names.map((n, i) => `<text x="12" y="${ys[i] + 1.6}" font-size="4.2" fill="#ccc">${n}</text>`).join('')}
+        ${leds}`,
+    };
+  }
+}
+
+const TAG_LABELS: Record<string, string> = { card: 'card', fob: 'fob' };
+
+/** MFRC522 RFID reader board, with an optional tag (card or key fob) held over it. */
+export class Mfrc522Element extends SvgPart {
+  private led: SVGElement | null = null;
+  protected afterRender() {
+    this.led = this.querySelector('.led');
+  }
+  set powered(on: boolean) {
+    this.led?.setAttribute('fill', on ? '#ff3b30' : '#5a1a1a');
+  }
+  protected draw(p: Record<string, any>): Drawing {
+    const names = ['SDA', 'SCK', 'MOSI', 'MISO', 'IRQ', 'GND', 'RST', '3.3V'];
+    const w = 9 * P;
+    const h = 118;
+    const pinY = h - 5;
+    let tag = '';
+    if (TAG_LABELS[p.tag] === 'card') {
+      tag = `<g transform="rotate(-12 44 40)"><rect x="14" y="14" width="64" height="42" rx="4" fill="#fafafa" fill-opacity="0.93" stroke="#90a4ae"/>
+        <text x="46" y="38" font-size="6.5" text-anchor="middle" fill="#607d8b">RFID CARD</text></g>`;
+    } else if (TAG_LABELS[p.tag] === 'fob') {
+      tag = `<g transform="rotate(20 46 40)"><path d="M46 12 C62 12 66 28 66 40 C66 56 56 66 46 66 C36 66 26 56 26 40 C26 28 30 12 46 12 Z" fill="#1e88e5" fill-opacity="0.95" stroke="#0d47a1"/>
+        <circle cx="46" cy="20" r="3.5" fill="#fff"/><text x="46" y="46" font-size="5.5" text-anchor="middle" fill="#e3f2fd">KEY FOB</text></g>`;
+    }
+    return {
+      w,
+      h,
+      pins: names.map((name, i) => ({ name, x: P * (i + 1), y: pinY })),
+      svg: `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="3" fill="#1c5fb8" stroke="#123f7a"/>
+        <rect x="9" y="8" width="${w - 18}" height="62" rx="6" fill="none" stroke="#9cc3f5" stroke-width="2"/>
+        <rect x="14" y="13" width="${w - 28}" height="52" rx="5" fill="none" stroke="#9cc3f5" stroke-width="2"/>
+        <rect x="19" y="18" width="${w - 38}" height="42" rx="4" fill="none" stroke="#9cc3f5" stroke-width="2"/>
+        <rect x="${w / 2 - 10}" y="76" width="20" height="16" rx="1" fill="#222"/>
+        <text x="${w / 2}" y="86" font-size="4" text-anchor="middle" fill="#bbb">RC522</text>
+        <circle class="led" cx="${w - 12}" cy="84" r="2.4" fill="#5a1a1a"/>
+        ${names.map((n, i) => `<circle cx="${P * (i + 1)}" cy="${pinY}" r="2.6" fill="#d4af37" stroke="#8a6d1d" stroke-width="0.6"/>
+          <text x="${P * (i + 1) + 1.4}" y="${pinY - 5}" font-size="3.8" fill="#fff" transform="rotate(-90 ${P * (i + 1) + 1.4} ${pinY - 5})">${n}</text>`).join('')}
+        ${tag}`,
+    };
+  }
+}
+
+define('sim-ldr', PhotoresistorElement);
+define('sim-dc-motor', DcMotorElement);
+define('sim-dip', DipElement);
+define('sim-a4988', A4988Element);
+define('sim-ws2812', Ws2812StripElement);
+define('sim-rfid', Mfrc522Element);

@@ -18,6 +18,20 @@ export interface SimContext {
   avr?: AVRRunner;
   /** Report a log line (e.g. to the output panel). */
   log(msg: string): void;
+  /**
+   * Attach an SPI device to the Arduino's hardware SPI bus (D13 SCK, D11 MOSI,
+   * D12 MISO). Returns false when its SCK/MOSI/MISO pins are not wired there.
+   */
+  spi(device: SpiDevice): boolean;
+}
+
+export interface SpiDevice {
+  /** The device's pin names for the bus lines. */
+  pins: { sck: string; mosi: string; miso: string };
+  /** Whether the device's chip select is active right now. */
+  selected(): boolean;
+  /** Exchange one byte: receives what the Arduino sent, returns the reply. */
+  transfer(byte: number): number;
 }
 
 export interface SimModel {

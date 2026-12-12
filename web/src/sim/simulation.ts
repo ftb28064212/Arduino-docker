@@ -2,7 +2,7 @@ import { avrInstruction } from 'avr8js';
 import { AVRRunner, CLOCK_HZ } from './avr';
 import { Solver } from './solver';
 import { referenceModel, TIME_STEP } from './analog';
-import type { SimContext, SimModel } from './model';
+import type { SimContext, SimModel, SpiDevice } from './model';
 import { buildNetlist } from '../circuit/netlist';
 import { partDef } from '../circuit/parts';
 import { pinKey, type PartData, type WireData, type WorldPin } from '../types';
@@ -80,6 +80,11 @@ export class Simulation {
     }
 
     let board: SimModel | null = null;
+    const spiDevices: SpiDevice[] = [];
+    const sameNet = (a: string, b: string) => {
+      const na = net.netOf.get(a);
+      return na !== undefined && na === net.netOf.get(b);
+    };
     for (const part of opts.parts) {
       const def = partDef(part.type);
       if (def.board && part !== boards[0]) continue;
@@ -104,6 +109,16 @@ export class Simulation {
         audio: () => this.audioCtx,
         avr: def.board ? this.avr : undefined,
         log: opts.log,
+        spi: (device) => {
+          const b = boards[0];
+          if (!b) return false;
+          const wired =
+            sameNet(pinKey(part.id, device.pins.sck), pinKey(b.id, '13')) &&
+            sameNet(pinKey(part.id, device.pins.mosi), pinKey(b.id, '11')) &&
+            sameNet(pinKey(part.id, device.pins.miso), pinKey(b.id, '12'));
+          if (wired) spiDevices.push(device);
+          return wired;
+        },
       };
       // Models keep a reference to part.props so live edits (sensor sliders) apply immediately
       for (const [k, v] of Object.entries(def.defaults)) if (!(k in part.props)) part.props[k] = v;
@@ -115,6 +130,14 @@ export class Simulation {
       this.models.push({ id: part.id, model });
     }
     this.boardModel = board;
+    if (spiDevices.length) {
+      const spi = this.avr.spi;
+      spi.onByte = (value) => {
+        let reply = 0xff; // MISO idles high
+        for (const dev of spiDevices) if (dev.selected()) reply = dev.transfer(value);
+        this.avr.cpu.addClockEvent(() => spi.completeTransfer(reply), spi.transferCycles);
+      };
+    }
     this.addReferences(net.netOf, board ? boards[0] : null, sources);
     this.solver.setNodeCount(nodeOfNet.size);
     if (this.models.some((m) => m.model.transient)) {

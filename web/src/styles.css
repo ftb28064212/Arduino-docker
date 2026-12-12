@@ -65,6 +65,11 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 }
 .menu-list button:hover { background: #eef6f6 !important; }
 .menu-list small { display: block; color: var(--muted); font-size: 12px; }
+#examples-menu { width: min(660px, calc(100vw - 40px)); max-height: calc(100vh - 70px); overflow-y: auto; }
+.menu:hover #examples-menu, .menu:focus-within #examples-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+@media (max-width: 760px) {
+  .menu:hover #examples-menu, .menu:focus-within #examples-menu { grid-template-columns: 1fr; }
+}
 
 /* ---------------------------------------------------------------- layout */
 main { flex: 1; display: flex; min-height: 0; }
