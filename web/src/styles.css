@@ -115,7 +115,7 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 
 /* ------------------------------------------------------------ pin activity window */
 .float-win {
-  position: fixed; z-index: 40; width: 380px; max-height: calc(100vh - 80px); display: flex; flex-direction: column;
+  position: fixed; z-index: 40; width: 410px; max-height: calc(100vh - 80px); display: flex; flex-direction: column;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
 }
@@ -128,9 +128,15 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 .float-win-close { border: none; background: none; padding: 2px 8px; color: var(--muted); }
 .float-win-body { overflow-y: auto; padding: 2px 8px 8px; }
 .pin-note { margin: 8px 12px 0; color: var(--muted); font-size: 12px; }
-.pin-note[hidden] { display: none; }
-.pin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pin-note { min-height: 1.4em; }
+.pin-note.quiet { visibility: hidden; }
+.pin-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+.pin-table .col-pin { width: 74px; }
+.pin-table .col-mode { width: 104px; }
+.pin-table .col-level { width: auto; }
+.pin-table .col-trace { width: 108px; }
 .pin-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 4px 4px; position: sticky; top: 0; background: var(--panel); }
+.pin-table td, .pin-table th { overflow: hidden; text-overflow: ellipsis; }
 .pin-table td { padding: 2px 4px; border-top: 1px solid var(--border); white-space: nowrap; height: 22px; }
 .pin-name { font-weight: 600; font-variant-numeric: tabular-nums; }
 .pin-name small { margin-left: 5px; font-weight: 400; color: var(--muted); }

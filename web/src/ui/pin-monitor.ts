@@ -118,7 +118,7 @@ export class PinMonitor {
       port.addListener(listener);
       this.listeners.push([port, listener]);
     }
-    this.note.hidden = true;
+    this.note.classList.add('quiet');
     this.timer = window.setInterval(() => this.sample(), SAMPLE_MS);
   }
 
@@ -138,7 +138,7 @@ export class PinMonitor {
 
   private showIdle(message = t('Start the simulation to see the pins change.')) {
     this.note.textContent = message;
-    this.note.hidden = false;
+    this.note.classList.remove('quiet');
     for (const p of this.pins) {
       p.history = [];
       if (!p.el) continue;
@@ -153,6 +153,12 @@ export class PinMonitor {
     this.pins = boardPins(nano);
     const table = document.createElement('table');
     table.className = 'pin-table';
+    // Fixed column widths, so the table doesn't shift as the values change
+    const cols = document.createElement('colgroup');
+    for (const cls of ['col-pin', 'col-mode', 'col-level', 'col-trace']) {
+      cols.append(Object.assign(document.createElement('col'), { className: cls }));
+    }
+    table.append(cols);
     const head = table.createTHead().insertRow();
     for (const label of ['Pin', 'Mode', 'Level', 'Last 10 s']) {
       const th = document.createElement('th');
@@ -224,7 +230,9 @@ export class PinMonitor {
           if (p.edges >= 4 && duty > 0 && duty < 1) {
             // Changing faster than the window: show it as a PWM signal
             const hz = p.edges / 2 / seconds;
-            value = `${Math.round(duty * 100)}% · ${hz >= 1000 ? `${(hz / 1000).toFixed(1)} kHz` : `${Math.round(hz)} Hz`}`;
+            // Pad with figure spaces (as wide as a digit) so the text doesn't shift as the duty changes
+            const pct = String(Math.round(duty * 100)).padStart(3, '\u2007');
+            value = `${pct}% · ${hz >= 1000 ? `${(hz / 1000).toFixed(1)} kHz` : `${Math.round(hz)} Hz`}`;
             state = 'pwm';
           } else {
             const high = pinState === PinState.High;
@@ -265,7 +273,10 @@ export class PinMonitor {
         p.history.push(duty);
         if (p.history.length > HISTORY) p.history.shift();
       }
-      if (el.mode.textContent !== mode) el.mode.textContent = mode;
+      if (el.mode.textContent !== mode) {
+        el.mode.textContent = mode;
+        el.mode.title = mode;
+      }
       if (el.value.textContent !== value) el.value.textContent = value;
       el.row.className = state;
       this.drawTrace(p);
