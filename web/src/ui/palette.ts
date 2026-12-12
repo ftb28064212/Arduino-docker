@@ -2,7 +2,7 @@ import { createPartElement, PARTS, type PartDef } from '../circuit/parts';
 
 const PREVIEW_W = 84;
 const PREVIEW_H = 52;
-const CATEGORIES: PartDef['category'][] = ['Boards', 'Breadboards', 'Passive', 'Power', 'Input', 'Output', 'Sensors', 'Displays', 'Motors', 'Semiconductors', 'ICs', 'Relays'];
+const CATEGORIES: PartDef['category'][] = ['Boards', 'Breadboards', 'Passive', 'Power', 'Tools', 'Input', 'Output', 'Sensors', 'Displays', 'Motors', 'Semiconductors', 'ICs', 'Relays'];
 /** Sections open the first time the app is used; afterwards the user's choice is remembered. */
 const OPEN_BY_DEFAULT = ['Boards', 'Breadboards', 'Passive'];
 const STORAGE_KEY = 'palette-open-sections';
@@ -68,7 +68,9 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
     const section = document.createElement('section');
     section.dataset.category = cat;
     section.innerHTML = `<h3 role="button" tabindex="0"><span class="chevron">▸</span><span class="name"></span><span class="count"></span></h3><div class="tiles"></div>`;
-    section.querySelector('.name')!.textContent = cat;
+    const name = section.querySelector<HTMLElement>('.name')!;
+    name.textContent = cat;
+    name.classList.toggle('keep-case', /^[A-Z]{2,}s$/.test(cat));
     const header = section.querySelector('h3')!;
     const toggle = () => {
       if (search.value.trim()) return; // while searching every matching section is shown

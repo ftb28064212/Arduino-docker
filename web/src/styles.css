@@ -80,10 +80,13 @@ main { flex: 1; display: flex; min-height: 0; }
 .palette-search { margin: 10px; }
 .palette-list { overflow-y: auto; padding: 0 10px 20px; }
 .palette h3 {
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+  font-size: 11px; letter-spacing: 0.08em; color: var(--muted);
   margin: 4px 0 6px; padding: 6px 4px; border-radius: 6px; cursor: pointer; user-select: none;
   display: flex; align-items: center; gap: 6px;
 }
+.palette h3 .name { text-transform: uppercase; }
+/* Plurals of acronyms keep their lower-case s ("ICs", not "ICS") */
+.palette h3 .name.keep-case { text-transform: none; }
 .palette h3:hover { background: #f1f4f6; color: var(--text); }
 .palette h3:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .palette h3 .chevron { display: inline-block; width: 10px; transition: transform 0.15s; }

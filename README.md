@@ -153,13 +153,14 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
    - select a sensor to change its reading (light level, temperature, distance, motion, tilt), or the power supply to turn its voltage,
    - click keys on the keypad or buttons on the IR remote, or select the RFID reader to hold a card or fob over it,
    - hover over a pin to see its voltage, or watch the meters,
+   - measure with the **Tools**: wire a voltmeter's COM and V probes across what you want to measure, or an oscilloscope's CH1/CH2 to signals and its GND to ground, and select the oscilloscope to change its time/div, volts/div and trigger while it runs. The scope records every voltage change at the exact moment it happens, so PWM edges, `tone()` and capacitor curves are drawn exactly; after you stop the simulation its last sweep stays on screen,
    - read and send text in the **Serial Monitor**,
    - hear `tone()` on the buzzer.
 
    The circuit is locked while the simulation runs; stop it to edit again.
 6. **Save.** **Save** (Ctrl+S) stores the project on the server, in the `/data` volume, and **Open** lists saved projects. **File ▾** downloads or imports projects as JSON, and also exports the sketch or the compiled `.hex`. The current project is also autosaved in the browser.
 
-**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino), Relays & power supply, DC motor (TA6586), Stepper motor (A4988), Shift register (74HC595), 555 blinker (no Arduino), RGB LED strip (WS2812), Matrix keypad, IR remote, RFID reader (RC522), OLED display (SSD1306) and Buck & boost converters (no Arduino).
+**Examples ▾** contains ready-made circuits: Blink, Nano on a breadboard, Button, Fade (PWM), Potentiometer + Serial, Servo knob, LCD Hello World, Ultrasonic distance, Melody, Light sensor, Transistor switch, Capacitor fade (battery only, no Arduino), Relays & power supply, DC motor (TA6586), Stepper motor (A4988), Shift register (74HC595), 555 blinker (no Arduino), RGB LED strip (WS2812), Matrix keypad, IR remote, RFID reader (RC522), OLED display (SSD1306), Buck & boost converters (no Arduino) and Oscilloscope & voltmeter.
 
 These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel, IRremote and Adafruit SSD1306 (with Adafruit GFX and BusIO). Install others from **Libraries**.
 
@@ -171,6 +172,7 @@ These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC52
 | Breadboards | Half and full size, with power rails. They snap together edge to edge. |
 | Passive | Resistor, ceramic capacitor (10 pF – 1 µF), electrolytic capacitor (1 µF – 2200 µF, polarized) |
 | Power | 9V battery, AA battery pack (1–4 cells), CR2032 coin cell, bench power supply (1–12 V, adjustable while running, current limit 100 mA – 3 A, live V/A readout), buck converter (LM2596: 4.5–40 V in, 1.25–35 V out, 3 A), boost converter (MT3608: 2–24 V in, 5–28 V out, 2 A); both converters are adjustable while running, about 90% efficient (the input draws the output power), limit their output current, and show the output voltage on a small display |
+| Tools | Voltmeter (10 MΩ input; DC reads the average, so 50% PWM reads half the supply; AC reads true RMS), two-channel oscilloscope (1 MΩ inputs; 10 µs – 1 s per division, 0.1 – 10 V per division, channel positions, CH1 rising-edge trigger in auto, normal or roll mode; shows frequency, peak-to-peak and average of each channel) |
 | Semiconductors | Diodes (1N4148, 1N4007, 1N5819 Schottky), Zener diodes (3.3 / 5.1 / 9.1 / 12 V), NPN (2N2222, 2N3904, TIP120 Darlington), PNP (2N3906, TIP125), N-MOSFET (2N7000, IRLZ44N), P-MOSFET (BS250, IRF9540N) |
 | ICs | All three straddle a breadboard's middle channel. **555 timer:** makes pulses without a microcontroller, such as blinking an LED or making a tone (astable), a timed one-shot delay (monostable) or PWM. **74HC595 shift register:** adds 8 outputs (LEDs, 7-segment digits) using 3 Arduino pins; chips can be chained for more. **TA6586 H-bridge:** runs a DC motor forwards and backwards from two pins, with PWM for speed, brake and coast. |
 | Motors | Servo (0–180°, Servo library), DC motor (3–6 V, with back-EMF and inertia; put a flag or fan on the shaft to see direction and speed, with a live RPM readout), bipolar stepper motor (200 steps per turn, works with any driver; put an arm on the shaft to read its position against a 30° scale), A4988 stepper driver (STEP/DIR, 1/2–1/16 microstepping, 8–35 V motor supply) |
@@ -211,6 +213,7 @@ Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-el
 | `web/src/sim/devices.ts` | Motors, stepper driver, 555, 74HC595, TA6586, WS2812, IR, RFID (SPI), SSD1306 OLED (I²C) |
 | `web/src/circuit/svg-parts.ts`, `svg-devices.ts` | Graphics for the custom parts |
 | `web/src/ui/meter.ts`, `web/src/sim/format.ts` | Contents of the meter windows, and number formatting |
+| `web/src/sim/instruments.ts`, `web/src/circuit/svg-tools.ts` | Voltmeter and oscilloscope: models (waveform recording, trigger, measurements) and graphics |
 | `server/server.js` | Static files, compile API, project storage, library manager |
 
 How the simulation works: every time the firmware writes to a port, the circuit is solved again at that exact CPU cycle. Output pins are modelled as 5 V or 0 V behind about 25 Ω, `INPUT_PULLUP` as a 35 kΩ pull-up, diodes and transistors as piecewise-linear elements (cut-off / active / saturation for bipolar transistors, a gate-controlled resistance for MOSFETs), and capacitors with a backward-Euler companion model stepped every 20 µs while their voltages change. The solved voltages are fed back to the input pins (through a Schmitt trigger) and to the ADC. Because each topology's LU factorisation is cached, a pin toggle usually costs only one forward/back substitution, which keeps PWM, `tone()`, `pulseIn()` and LCD bit-banging accurate.

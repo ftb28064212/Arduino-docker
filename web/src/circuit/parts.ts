@@ -44,6 +44,8 @@ import {
 } from '../sim/analog';
 import { formatFarads } from './svg-parts';
 import { fixIrRemoteLabels, OLED_COLORS } from './svg-devices';
+import { fmtTime } from './svg-tools';
+import { oscilloscopeModel, TIMEBASES, voltmeterModel, VOLTS_PER_DIV } from '../sim/instruments';
 import {
   a4988Model,
   dcMotorModel,
@@ -91,7 +93,8 @@ export interface PartDef {
     | 'Input'
     | 'Output'
     | 'Sensors'
-    | 'Displays';
+    | 'Displays'
+    | 'Tools';
   tag: string;
   description: string;
   defaults: Record<string, any>;
@@ -653,6 +656,48 @@ const dip = (label: string, pins: string[], labels?: Record<string, string>) => 
   (el.props = { label, pins, labels });
 
 const DEVICE_PARTS: PartDef[] = [
+  {
+    type: 'voltmeter',
+    label: 'Voltmeter',
+    category: 'Tools',
+    tag: 'sim-voltmeter',
+    description:
+      'Digital voltmeter (10 MΩ input). Wire COM to the reference point (usually GND) and V to the point to measure. DC shows the average voltage (a 50% PWM signal reads half), AC the RMS of the varying part.',
+    defaults: { mode: 'dc' },
+    props: [{ key: 'mode', label: 'Mode', type: 'select', options: [['dc', 'DC volts (V⎓)'], ['ac', 'AC volts, RMS (V~)']], live: true }],
+    apply: setProps,
+    pinLabels: { COM: 'COM (black probe, reference)', V: 'V (red probe)' },
+    model: voltmeterModel,
+    meter: false,
+  },
+  {
+    type: 'oscilloscope',
+    label: 'Oscilloscope',
+    category: 'Tools',
+    tag: 'sim-oscilloscope',
+    description:
+      'Two-channel oscilloscope (1 MΩ inputs). Wire CH1/CH2 to the signals and GND to the circuit ground. The trigger keeps repeating signals still: it starts each sweep where CH1 rises through the trigger level. Shows frequency, peak-to-peak and average voltage. All settings can be changed while simulating.',
+    defaults: { timebase: '0.001', ch1div: '2', ch2div: '2', ch1pos: 0.5, ch2pos: -3, trigger: 'auto', level: 2.5 },
+    props: [
+      { key: 'timebase', label: 'Time/div', type: 'select', options: TIMEBASES.map((t) => [String(t), `${fmtTime(t)} / div`] as [string, string]), live: true },
+      { key: 'ch1div', label: 'CH1 volts/div', type: 'select', options: VOLTS_PER_DIV.map((v) => [String(v), `${v} V / div`] as [string, string]), live: true },
+      { key: 'ch1pos', label: 'CH1 position', type: 'range', min: -4, max: 4, step: 0.5, unit: 'div', live: true },
+      { key: 'ch2div', label: 'CH2 volts/div', type: 'select', options: VOLTS_PER_DIV.map((v) => [String(v), `${v} V / div`] as [string, string]), live: true },
+      { key: 'ch2pos', label: 'CH2 position', type: 'range', min: -4, max: 4, step: 0.5, unit: 'div', live: true },
+      {
+        key: 'trigger',
+        label: 'Trigger',
+        type: 'select',
+        options: [['auto', 'Auto (CH1 rising)'], ['normal', 'Normal (hold last sweep)'], ['roll', 'Off (roll)']],
+        live: true,
+      },
+      { key: 'level', label: 'Trigger level', type: 'range', min: -10, max: 15, step: 0.1, unit: 'V', live: true },
+    ],
+    apply: setProps,
+    pinLabels: { CH1: 'Channel 1 probe', CH2: 'Channel 2 probe', GND: 'Ground clip' },
+    model: oscilloscopeModel,
+    meter: false,
+  },
   {
     type: 'oled-ssd1306',
     label: 'OLED 128×64 (I²C)',

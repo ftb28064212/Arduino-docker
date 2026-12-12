@@ -1048,4 +1048,47 @@ void loop() {}
       ['led1:C', 'boost1:OUT-', BLACK, [[350, 140], [385, 140], [385, 215], [185, 215], [185, 197.6]]],
     ],
   },
+  {
+    name: 'Oscilloscope & voltmeter',
+    description: 'Watch a PWM signal and a tone on the oscilloscope while the voltmeter reads the PWM average.',
+    code: `// Pin 9 fades the LED with PWM: a 490 Hz square wave whose duty cycle
+// (the fraction of time it is HIGH) sets the brightness. Pin 8 plays a
+// 1 kHz tone.
+//   - The oscilloscope shows pin 9 on CH1 (yellow) and pin 8 on CH2 (cyan),
+//     with each signal's frequency, peak-to-peak and average voltage.
+//   - The voltmeter (DC) reads pin 9's average: duty cycle x 5 V.
+// Select the oscilloscope to change its time/div, volts/div and trigger.
+const int PWM_PIN = 9;
+const int TONE_PIN = 8;
+
+void setup() {
+  tone(TONE_PIN, 1000);
+}
+
+void loop() {
+  for (int duty = 0; duty <= 255; duty += 5) {
+    analogWrite(PWM_PIN, duty);
+    delay(80);
+  }
+  for (int duty = 255; duty >= 0; duty -= 5) {
+    analogWrite(PWM_PIN, duty);
+    delay(80);
+  }
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      ...ledOnPin('9', 'red', ORANGE).parts,
+      { id: 'scope1', type: 'oscilloscope', x: 250, y: -260 },
+      { id: 'meter1', type: 'voltmeter', x: -60, y: -300 },
+    ],
+    wires: [
+      ...ledOnPin('9', 'red', ORANGE).wires,
+      ['uno1:9', 'scope1:CH1', YELLOW, [[163, -18], [470.8, -18]]],
+      ['uno1:8', 'scope1:CH2', '#00acc1', [[173, -8], [494.8, -8]]],
+      ['scope1:GND', 'uno1:GND.2', BLACK, [[518.8, 225], [169.5, 225]]],
+      ['meter1:V', 'uno1:9', RED, [[16.8, -28], [163, -28]]],
+      ['meter1:COM', 'uno1:GND.1', BLACK, [[-21.6, -10], [115.5, -10]]],
+    ],
+  },
 );
