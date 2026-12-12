@@ -72,12 +72,10 @@ function setTheme(dark: boolean, remember = true) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   // Until the user picks one, keep following the system setting
   if (remember) localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
-  const btn = $('#btn-theme');
-  btn.textContent = dark ? '☀' : '☾';
-  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  $<HTMLInputElement>('#set-dark').checked = dark;
   code.setDark(dark);
 }
-$('#btn-theme').onclick = () => setTheme(!isDark());
+$<HTMLInputElement>('#set-dark').onchange = (e) => setTheme((e.target as HTMLInputElement).checked);
 
 const code = new CodeEditor($('#code-editor'), EMPTY_SKETCH, () => {
   scheduleAutosave();
@@ -336,8 +334,11 @@ function setupMenus() {
         button.focus();
       }
     });
+    // Tabbing away closes the menu. Focus moving to nothing (clicking a setting's label
+    // blurs the button) does not: clicks outside are handled by pointerdown below.
     menu.addEventListener('focusout', (e) => {
-      if (!menu.contains(e.relatedTarget as Node | null) && pinned) close();
+      const to = e.relatedTarget as Node | null;
+      if (to && !menu.contains(to) && pinned) close();
     });
     document.addEventListener('pointerdown', (e) => {
       if (!menu.contains(e.target as Node)) close();
@@ -524,12 +525,15 @@ $('#zoom-out').onclick = () => editor.zoomBy(0.8);
 $('#zoom-fit').onclick = () => editor.fit();
 
 // Code panel toggle & resizable splitter
-$('#btn-code').onclick = () => {
-  const panel = $('#code-panel');
-  const hidden = panel.classList.toggle('collapsed');
-  $('#splitter').hidden = hidden;
-  $('#btn-code').classList.toggle('active', !hidden);
-};
+const CODE_PANEL_KEY = 'arduino-sim-lab:code-panel';
+function showCodePanel(show: boolean) {
+  $('#code-panel').classList.toggle('collapsed', !show);
+  $('#splitter').hidden = !show;
+  $<HTMLInputElement>('#set-code').checked = show;
+  localStorage.setItem(CODE_PANEL_KEY, show ? 'shown' : 'hidden');
+}
+$<HTMLInputElement>('#set-code').onchange = (e) => showCodePanel((e.target as HTMLInputElement).checked);
+showCodePanel(localStorage.getItem(CODE_PANEL_KEY) !== 'hidden');
 {
   const splitter = $('#splitter');
   const panel = $('#code-panel');

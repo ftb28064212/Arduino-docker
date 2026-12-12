@@ -44,10 +44,21 @@
       </div>
       <div class="group sim-controls">
         <button id="btn-sim" class="primary big">▶ Start Simulation</button>
-        <button id="btn-restart" title="Restart the Arduino" disabled>⟲</button>
+        <button id="btn-restart" class="big reset" title="Restart the Arduino from the beginning of the sketch" disabled>⟲ Reset Simulation</button>
       </div>
-      <button id="btn-theme" title="Switch to dark mode">☾</button>
-      <button id="btn-code" class="toggle active" title="Show/hide the code panel">&lt;/&gt; Code</button>
+      <div class="menu settings-menu">
+        <button id="btn-settings" title="Settings">⚙ Settings ▾</button>
+        <div class="menu-list">
+          <label class="setting">
+            <span>Dark mode<small>Easier on the eyes; parts stay on a mid-grey canvas</small></span>
+            <input type="checkbox" role="switch" id="set-dark" />
+          </label>
+          <label class="setting">
+            <span>Show code panel<small>The sketch editor and Serial Monitor on the right</small></span>
+            <input type="checkbox" role="switch" id="set-code" checked />
+          </label>
+        </div>
+      </div>
       <input type="file" id="file-input" accept=".json,application/json" hidden />
     </header>
 
