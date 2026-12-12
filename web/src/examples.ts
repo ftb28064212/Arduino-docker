@@ -1131,54 +1131,58 @@ function gapResistors(prefix: string, board: string, cols: number[], ohms: numbe
 
 EXAMPLES.push(
   {
-    name: 'Joystick pan & tilt',
-    description: 'Hold the joystick in a direction to swing two servos; press the stick to center them.',
-    code: `// Pan & tilt: the joystick moves two servos, like a camera mount.
-// Hold one of the joystick's arrows to keep a servo turning; let go and it
-// stays where it is. Press the middle of the stick (SEL) to center both.
+    name: 'Joystick servo control',
+    description: 'Drag the joystick and two servos follow it in real time; press SEL to hold them where they are.',
+    code: `// Joystick servo control: two servos follow the joystick as you move it.
+// Each axis of the joystick is a potentiometer: about 512 in the middle,
+// 0 at one end and 1023 at the other. map() turns that into 0..180 degrees.
+// (In the simulator: start it, then drag the joystick's stick.)
+// Press SEL to hold the servos still (the L LED lights); press again to let go.
 #include <Servo.h>
 
-const int PAN_PIN = 9;     // servo that turns left and right
-const int TILT_PIN = 10;   // servo that tilts up and down
-const int SEL_PIN = 2;     // joystick button, LOW while pressed
+const int SERVO_X_PIN = 9;    // follows left/right (HORZ)
+const int SERVO_Y_PIN = 10;   // follows up/down (VERT)
+const int SEL_PIN = 2;        // joystick button, LOW while pressed
+const int HOLD_LED = 13;      // the built-in L LED
 
-Servo pan, tilt;
-int panAngle = 90;
-int tiltAngle = 90;
-
-// How far to move this time round the loop for one joystick axis (0..1023, center ~512)
-int stepFor(int value) {
-  if (value < 312) return -2;
-  if (value > 712) return 2;
-  return 0;  // near the center: dead zone, don't move
-}
+Servo servoX, servoY;
+bool holding = false;
 
 void setup() {
-  pan.attach(PAN_PIN);
-  tilt.attach(TILT_PIN);
+  servoX.attach(SERVO_X_PIN);
+  servoY.attach(SERVO_Y_PIN);
   pinMode(SEL_PIN, INPUT_PULLUP);
+  pinMode(HOLD_LED, OUTPUT);
   Serial.begin(9600);
 }
 
 void loop() {
-  panAngle = constrain(panAngle + stepFor(analogRead(A1)), 0, 180);   // HORZ: high = left
-  tiltAngle = constrain(tiltAngle + stepFor(analogRead(A0)), 0, 180); // VERT: high = up
-  if (digitalRead(SEL_PIN) == LOW) {
-    panAngle = 90;
-    tiltAngle = 90;
+  // Toggle hold on each press of SEL (not while it is held down)
+  static bool wasPressed = false;
+  bool pressed = digitalRead(SEL_PIN) == LOW;
+  if (pressed && !wasPressed) {
+    holding = !holding;
+    digitalWrite(HOLD_LED, holding);
   }
-  pan.write(panAngle);
-  tilt.write(tiltAngle);
+  wasPressed = pressed;
+
+  int horz = analogRead(A1);   // high = stick to the left
+  int vert = analogRead(A0);   // high = stick up
+  if (!holding) {
+    servoX.write(map(horz, 0, 1023, 0, 180));
+    servoY.write(map(vert, 0, 1023, 0, 180));
+  }
 
   static unsigned long lastPrint = 0;
   if (millis() - lastPrint > 250) {
     lastPrint = millis();
-    Serial.print("pan ");
-    Serial.print(panAngle);
-    Serial.print("  tilt ");
-    Serial.println(tiltAngle);
+    Serial.print("HORZ ");
+    Serial.print(horz);
+    Serial.print("  VERT ");
+    Serial.print(vert);
+    Serial.println(holding ? "  (holding)" : "");
   }
-  delay(20);
+  delay(15);
 }
 `,
     parts: [

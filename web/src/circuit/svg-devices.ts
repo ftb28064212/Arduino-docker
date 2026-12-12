@@ -477,7 +477,138 @@ export class ConverterElement extends SvgPart {
   }
 }
 
+/**
+ * Analog thumb joystick module. While simulating, drag the stick: xValue and yValue follow it
+ * continuously from -1 to 1 (left and up are positive, as on the real module, whose HORZ and VERT
+ * read high to the left and up) and spring back to the centre on release. Hold the SEL button to
+ * press the stick. Same size and pins as the wokwi joystick, so circuits keep their wiring.
+ */
+export class JoystickElement extends SvgPart {
+  xValue = 0;
+  yValue = 0;
+  pressed = false;
+  private cap: SVGGElement | null = null;
+  private dot: SVGCircleElement | null = null;
+  private static readonly CX = 51.5;
+  private static readonly CY = 50;
+  private static readonly TRAVEL = 17;
+
+  protected draw(): Drawing {
+    const { CX, CY } = JoystickElement;
+    const pins = ['VCC', 'VERT', 'HORZ', 'SEL', 'GND'];
+    const px = (i: number) => 33 + 9.6 * i;
+    return {
+      w: 103,
+      h: 120,
+      pins: pins.map((name, i) => ({ name, x: px(i), y: 115.8 })),
+      svg: `<rect x="0.5" y="0.5" width="102" height="112" rx="4" fill="#c0102e" stroke="#8a0a20"/>
+        ${[[8, 8], [95, 8], [8, 95], [95, 95]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="#fff" stroke="#e0e0e0"/>`).join('')}
+        <rect x="14" y="11.5" width="75" height="77" rx="5" fill="#1d1d1f"/>
+        <circle cx="${CX}" cy="${CY}" r="35" fill="#2c2c2e" stroke="#444" stroke-width="1.2"/>
+        <circle cx="${CX}" cy="${CY}" r="${JoystickElement.TRAVEL + 3}" fill="none" stroke="#555" stroke-dasharray="2 3"/>
+        <line x1="${CX - 33}" y1="${CY}" x2="${CX + 33}" y2="${CY}" stroke="#3d3d40" stroke-width="0.8"/>
+        <line x1="${CX}" y1="${CY - 33}" x2="${CX}" y2="${CY + 33}" stroke="#3d3d40" stroke-width="0.8"/>
+        <g class="cap" style="cursor:grab">
+          <circle cx="${CX}" cy="${CY}" r="19" fill="#505055" stroke="#1a1a1a" stroke-width="1.5"/>
+          <circle cx="${CX}" cy="${CY}" r="15" fill="#626268"/>
+          ${[0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${CX + 9 * Math.cos((i * Math.PI) / 3)}" cy="${CY + 9 * Math.sin((i * Math.PI) / 3)}" r="1.3" fill="#4a4a4f"/>`).join('')}
+          <circle class="dot" cx="${CX}" cy="${CY}" r="3.5" fill="#4a4a4f"/>
+        </g>
+        <g class="sel" style="cursor:pointer">
+          <rect x="74" y="91" width="22" height="13" rx="3" fill="#202022" stroke="#000"/>
+          <text x="85" y="100.3" font-size="7" text-anchor="middle" fill="#fff" font-weight="bold">SEL</text>
+        </g>
+        <text x="8" y="104" font-size="5.5" fill="#fff">Analog</text><text x="8" y="110" font-size="5.5" fill="#fff">Joystick</text>
+        ${pins.map((name, i) => `<rect x="${px(i) - 3}" y="108" width="6" height="12" fill="#bbb"/><text transform="translate(${px(i) + 1.8} 106) rotate(-90)" font-size="5" fill="#fff">${name}</text>`).join('')}`,
+    };
+  }
+
+  protected afterRender() {
+    this.cap = this.querySelector('.cap');
+    this.dot = this.querySelector('.dot');
+    const svg = this.querySelector('svg')!;
+    const live = () => !!this.closest('.canvas.running');
+    const local = (e: PointerEvent) => {
+      const m = svg.getScreenCTM();
+      if (!m) return { x: 0, y: 0 };
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+      return { x: pt.x, y: pt.y };
+    };
+
+    this.cap!.addEventListener('pointerdown', (e) => {
+      if (!live() || e.button !== 0) return;
+      e.preventDefault();
+      const start = local(e);
+      const from = { x: this.xValue, y: this.yValue };
+      const T = JoystickElement.TRAVEL;
+      const capEl = this.cap!;
+      capEl.setPointerCapture(e.pointerId);
+      capEl.style.cursor = 'grabbing';
+      const move = (ev: PointerEvent) => {
+        const p = local(ev);
+        let x = from.x - (p.x - start.x) / T;
+        let y = from.y - (p.y - start.y) / T;
+        const r = Math.hypot(x, y);
+        if (r > 1) {
+          x /= r;
+          y /= r;
+        }
+        this.setPosition(x, y);
+      };
+      const up = () => {
+        capEl.removeEventListener('pointermove', move);
+        capEl.removeEventListener('pointerup', up);
+        capEl.removeEventListener('pointercancel', up);
+        capEl.style.cursor = 'grab';
+        this.setPosition(0, 0); // springs back to the centre
+      };
+      capEl.addEventListener('pointermove', move);
+      capEl.addEventListener('pointerup', up);
+      capEl.addEventListener('pointercancel', up);
+    });
+
+    const sel = this.querySelector('.sel') as SVGGElement;
+    sel.addEventListener('pointerdown', (e) => {
+      if (!live() || e.button !== 0) return;
+      e.preventDefault();
+      sel.setPointerCapture(e.pointerId);
+      this.setPressed(true);
+      const up = () => {
+        sel.removeEventListener('pointerup', up);
+        sel.removeEventListener('pointercancel', up);
+        this.setPressed(false);
+      };
+      sel.addEventListener('pointerup', up);
+      sel.addEventListener('pointercancel', up);
+    });
+    this.showPosition();
+  }
+
+  /** Move the stick (both values -1..1) and tell the simulation. */
+  setPosition(x: number, y: number) {
+    this.xValue = Math.max(-1, Math.min(1, x));
+    this.yValue = Math.max(-1, Math.min(1, y));
+    this.showPosition();
+    this.dispatchEvent(new InputEvent('input'));
+  }
+
+  setPressed(pressed: boolean) {
+    if (pressed === this.pressed) return;
+    this.pressed = pressed;
+    const rect = this.querySelector('.sel rect');
+    rect?.setAttribute('fill', pressed ? '#00897b' : '#202022');
+    this.dot?.setAttribute('fill', pressed ? '#00897b' : '#4a4a4f');
+    this.dispatchEvent(new Event(pressed ? 'button-press' : 'button-release'));
+  }
+
+  private showPosition() {
+    const T = JoystickElement.TRAVEL;
+    this.cap?.setAttribute('transform', `translate(${(-this.xValue * T).toFixed(2)} ${(-this.yValue * T).toFixed(2)})`);
+  }
+}
+
 define('sim-ldr', PhotoresistorElement);
+define('sim-joystick', JoystickElement);
 define('sim-stepper', StepperMotorElement);
 define('sim-dc-motor', DcMotorElement);
 define('sim-dip', DipElement);
