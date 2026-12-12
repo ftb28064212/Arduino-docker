@@ -23,7 +23,7 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 
 | | |
 |---|---|
-| ![Hovering the transistor's base pin shows 0.72 V](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png) |
+| ![Hovering the transistor's base pin shows 0.72 V](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png?v=cbf4f52) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png) |
 | **Voltage probe:** hover over any pin while simulating to read its voltage. | **Meters:** small windows beside each part show its live voltage, current and power. |
 | ![A two-channel oscilloscope showing a PWM signal and a tone, and a voltmeter reading the PWM average](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oscilloscope.png) | ![The pin activity window beside the RGB color mixer, showing three PWM outputs and three analog inputs](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/pin-activity.png) |
 | **Oscilloscope and voltmeter:** the scope shows pin 9's PWM and a 1 kHz tone; the voltmeter reads the PWM average. | **Pin activity:** a window listing what every Arduino pin is doing, with PWM duty, frequency and analog voltages. |
