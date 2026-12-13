@@ -57,6 +57,11 @@ export class CircuitEditor {
   running = false;
   /** Settings → Auto-route wires: new wires, and wires of moved parts, find their own route. */
   autoRoute = false;
+  /** Settings → Keep parts apart (part of auto-routing): parts are not left on top of each other. */
+  keepApart = true;
+  private get apart() {
+    return this.autoRoute && this.keepApart;
+  }
 
   private world: HTMLDivElement;
   private svg: SVGSVGElement;
@@ -232,6 +237,7 @@ export class CircuitEditor {
     part.x = Math.round(at.x - view.w / 2);
     part.y = Math.round(at.y - view.h / 2);
     this.snapPart(part);
+    if (this.apart && !this.isPlugged(part)) this.keepClear([part.id]);
     this.updateView(part);
     this.select({ kind: 'part', id: part.id });
     this.afterChange();
@@ -568,6 +574,70 @@ export class CircuitEditor {
     return { x: cx - w / 2, y: cy - h / 2, w, h };
   }
 
+  /**
+   * Keep parts apart: if the parts in `group` (moved together) overlap any other part,
+   * move the group the shortest distance, in whole 0.1" steps, to where there is room
+   * for a wire between them. Breadboards may be covered. True if the group moved.
+   */
+  private keepClear(group: string[]): boolean {
+    const ids = new Set(group);
+    const mine = group.map((id) => this.getPart(id)!).filter((p) => p && !isBreadboard(p)).map((p) => this.partBounds(p));
+    const others = this.parts.filter((p) => !ids.has(p.id) && !isBreadboard(p) && this.views.has(p.id)).map((p) => this.partBounds(p));
+    if (!mine.length || !others.length) return false;
+    const hits = (dx: number, dy: number, gap: number) =>
+      mine.some((b) =>
+        others.some((o) => b.x + dx < o.x + o.w + gap && o.x < b.x + dx + b.w + gap && b.y + dy < o.y + o.h + gap && o.y < b.y + dy + b.h + gap),
+      );
+    if (!hits(0, 0, -1)) return false; // touching or close is fine; only overlaps are moved
+    const GAP = 3 * PITCH; // room for a wire to pass between the parts
+    let best: { dx: number; dy: number; d: number } | null = null;
+    for (let r = 1; r <= 100 && (!best || (r - 1) * PITCH < best.d); r++) {
+      for (let i = -r; i <= r; i++) {
+        for (let j = -r; j <= r; j++) {
+          if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+          const dx = i * PITCH, dy = j * PITCH, d = Math.hypot(dx, dy);
+          if (best && d >= best.d) continue;
+          if (!hits(dx, dy, GAP)) best = { dx, dy, d };
+        }
+      }
+    }
+    if (!best) return false; // nowhere clear nearby: leave it where it was dropped
+    for (const id of group) {
+      const p = this.getPart(id);
+      if (!p) continue;
+      p.x += best.dx;
+      p.y += best.dy;
+      this.pinCache.delete(id);
+    }
+    return true;
+  }
+
+  /** Whether any of a part's legs is plugged into another part (a breadboard hole, a header). */
+  private isPlugged(part: PartData) {
+    const mine = this.pinsOf(part.id).filter((p) => !p.noPlug);
+    return this.parts.some(
+      (o) => o.id !== part.id && this.pinsOf(o.id).some((q) => !q.noPlug && mine.some((p) => Math.abs(p.x - q.x) < 1 && Math.abs(p.y - q.y) < 1)),
+    );
+  }
+
+  /** Keep parts apart: move loose parts off the ones they overlap. Returns the parts moved. */
+  private spreadParts(): string[] {
+    const movable = this.parts.filter((p) => !isBreadboard(p) && !partDef(p.type).container && !this.isPlugged(p));
+    const moved = new Set<string>();
+    for (let pass = 0; pass < 3; pass++) {
+      let any = false;
+      for (const p of movable) {
+        if (this.keepClear([p.id])) {
+          moved.add(p.id);
+          any = true;
+        }
+      }
+      if (!any) break;
+    }
+    for (const id of moved) this.updateView(this.getPart(id)!);
+    return [...moved];
+  }
+
   /** Move a non-container part so that its nearest pin lands on another part's pin. */
   private snapPart(part: PartData, moving: Set<string> = new Set([part.id])) {
     if (isBreadboard(part)) return this.snapBreadboard(part, moving);
@@ -577,6 +647,8 @@ export class CircuitEditor {
     let best: { dx: number; dy: number; d: number } | null = null;
     for (const other of this.parts) {
       if (other.id === part.id) continue;
+      // With auto-routing, parts connect by wires: their legs only plug into breadboards
+      if (this.apart && !isBreadboard(other)) continue;
       for (const op of this.pinsOf(other.id)) {
         if (op.noPlug) continue;
         for (const p of mine) {
@@ -933,10 +1005,12 @@ export class CircuitEditor {
   /** Settings → Re-route all wires. False if the wires could not be improved. */
   rerouteAll(): boolean {
     if (this.running || !this.wires.length) return false;
+    const saved = JSON.stringify({ parts: this.parts, wires: this.wires });
+    // With Keep parts apart on, parts left on top of others are moved off them first
+    const spread = this.apart ? this.spreadParts().length > 0 : false;
     const router = this.makeRouter();
     const total = () => this.wires.reduce((sum, w) => sum + this.wireCost(router, w), 0);
-    const before = total();
-    const saved = JSON.stringify({ parts: this.parts, wires: this.wires });
+    const before = spread ? Infinity : total();
     const old = new Map(this.wires.map((w) => [w.id, w.points]));
     for (const w of this.wires) router.setWire(w.id, null);
     const dist = (w: WireData) => {
@@ -1421,10 +1495,21 @@ export class CircuitEditor {
             p.y += sdy;
           }
         }
+        // A single part dropped into a breadboard stays where it was put
+        if (this.apart && !(d.orig.size === 1 && this.isPlugged(primary))) this.keepClear([...d.orig.keys()]);
         for (const id of d.orig.keys()) this.updateView(this.getPart(id)!);
         if (this.autoRoute) {
           const moved = new Set(d.orig.keys());
-          const ids = this.wires.filter((w) => moved.has(w.from.part) !== moved.has(w.to.part)).map((w) => w.id);
+          // The moved parts' own wires, and any wire they now sit on
+          const boxes = [...moved].map((id) => this.getPart(id)!).filter((p) => !isBreadboard(p)).map((p) => this.partBounds(p));
+          const ids = this.wires
+            .filter((w) => {
+              if (moved.has(w.from.part) !== moved.has(w.to.part)) return true;
+              if (moved.has(w.from.part)) return false; // carried along with the parts
+              const pts = this.wirePoints(w);
+              return !!pts && boxes.some((b) => polylineHitsRect(pts, b));
+            })
+            .map((w) => w.id);
           if (ids.length) {
             const router = this.makeRouter();
             for (const id of ids) this.routeWire(router, this.wires.find((w) => w.id === id)!);
@@ -1589,4 +1674,17 @@ function segmentsMeet(p1: Point, p2: Point, q1: Point, q2: Point): Point | null 
   const t = (qpx * sy - qpy * sx) / den, u = (qpx * ry - qpy * rx) / den;
   if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
   return { x: p1.x + rx * t, y: p1.y + ry * t };
+}
+
+/** Whether a polyline runs through the inside of a rectangle. */
+function polylineHitsRect(pts: Point[], r: { x: number; y: number; w: number; h: number }) {
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
+    for (let k = 0; k <= n; k++) {
+      const x = a.x + ((b.x - a.x) * k) / n, y = a.y + ((b.y - a.y) * k) / n;
+      if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) return true;
+    }
+  }
+  return false;
 }

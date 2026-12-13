@@ -617,4 +617,6 @@ export const fr: Record<string, string> = {
   "There are no wires to re-route": "Il n'y a aucun fil à retracer",
   "Wires re-routed (Undo puts them back)": "Fils retracés (Annuler les remet en place)",
   "The wires are already routed as cleanly as the router can manage": "Les fils sont déjà tracés aussi proprement que le routeur le permet",
+  "Keep parts apart": "Garder les composants séparés",
+  "A part dropped on another moves to the nearest clear spot, and Re-route all wires moves parts off each other first. Turn off to keep parts exactly where you put them": "Un composant posé sur un autre va à l'endroit libre le plus proche, et Refaire le tracé de tous les fils sépare d'abord les composants superposés. Désactivez pour laisser les composants exactement où vous les placez",
 };

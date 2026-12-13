@@ -617,4 +617,6 @@ export const es: Record<string, string> = {
   "There are no wires to re-route": "No hay cables que volver a trazar",
   "Wires re-routed (Undo puts them back)": "Cables trazados de nuevo (Deshacer los devuelve a su sitio)",
   "The wires are already routed as cleanly as the router can manage": "Los cables ya están trazados tan limpiamente como el enrutador puede lograr",
+  "Keep parts apart": "Mantener las piezas separadas",
+  "A part dropped on another moves to the nearest clear spot, and Re-route all wires moves parts off each other first. Turn off to keep parts exactly where you put them": "Una pieza que sueltas encima de otra se mueve al hueco libre más cercano, y Volver a trazar todos los cables separa primero las piezas encimadas. Desactívalo para dejar las piezas exactamente donde las pones",
 };

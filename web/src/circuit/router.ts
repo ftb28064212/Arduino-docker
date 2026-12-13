@@ -43,8 +43,8 @@ const CROSS = 300;
 const OVERLAP = 6000;
 const NEAR = 0.8;
 const NEAR_DISTANCE = 9;
-const DIAGONAL = 400;
-const IN_PART = 60;
+const DIAGONAL = 5000;
+const IN_PART = 200;
 const IN_MARGIN = 4;
 
 const DX = [1, 0, -1, 0];

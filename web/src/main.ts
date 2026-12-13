@@ -626,10 +626,19 @@ const AUTO_ROUTE_KEY = 'arduino-sim-lab:auto-route';
 function setAutoRoute(on: boolean) {
   editor.autoRoute = on;
   $<HTMLInputElement>('#set-route').checked = on;
+  $<HTMLInputElement>('#set-apart').disabled = !on; // a part of auto-routing
   localStorage.setItem(AUTO_ROUTE_KEY, on ? 'on' : 'off');
 }
 $<HTMLInputElement>('#set-route').onchange = (e) => setAutoRoute((e.target as HTMLInputElement).checked);
 setAutoRoute(localStorage.getItem(AUTO_ROUTE_KEY) === 'on');
+const KEEP_APART_KEY = 'arduino-sim-lab:keep-apart';
+function setKeepApart(on: boolean) {
+  editor.keepApart = on;
+  $<HTMLInputElement>('#set-apart').checked = on;
+  localStorage.setItem(KEEP_APART_KEY, on ? 'on' : 'off');
+}
+$<HTMLInputElement>('#set-apart').onchange = (e) => setKeepApart((e.target as HTMLInputElement).checked);
+setKeepApart(localStorage.getItem(KEEP_APART_KEY) !== 'off');
 $('#btn-reroute').onclick = () => {
   if (sim) flash(t('Stop the simulation to change the wiring'));
   else if (!editor.wires.length) flash(t('There are no wires to re-route'));
