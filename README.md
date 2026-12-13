@@ -2,7 +2,7 @@
 
 A browser-based Arduino simulator that runs in Docker. You build circuits by dragging parts onto a canvas and wiring them, the way Tinkercad Circuits works. You write the sketch in a code editor and run it on an emulated ATmega328P.
 
-![The editor running the Button example: parts palette, circuit canvas, code editor and Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/overview.png)
+![The editor running the Button example: parts palette, circuit canvas, code editor and Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/overview.png?v=be53fda)
 
 - **Real firmware.** Sketches are compiled with the official `arduino-cli` and AVR toolchain inside the container. The resulting `.hex` runs instruction by instruction in the browser on [avr8js](https://github.com/wokwi/avr8js), with its timers, PWM, ADC, USART and interrupts.
 - **Electrical simulation.** Wires, breadboard strips and every part are combined into a circuit, and a nodal-analysis solver works out the voltages over time, including capacitors charging and transistors switching. A missing pull-up, a wrong resistor or a backwards LED behaves the way it would on a real bench. Parts that are overloaded (an LED without a resistor, a transistor without a base resistor, a reversed electrolytic capacitor) show a ⚠ warning. While the simulation runs, hover over any pin to read its voltage, or turn on a part's **meter**: a small window next to it with its live voltage, current or resistance.
@@ -16,53 +16,55 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 
 | | |
 |---|---|
-| ![An Arduino Nano plugged into a breadboard, blinking an LED](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/nano-breadboard.png) | ![Three breadboards snapped together, with the Un-snap button in the selected board's panel](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/breadboards-snapped.png) |
+| ![An Arduino Nano plugged into a breadboard, blinking an LED](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/nano-breadboard.png?v=be53fda) | ![Three breadboards snapped together, with the Un-snap button in the selected board's panel](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/breadboards-snapped.png?v=be53fda) |
 | **Nano on a breadboard:** the Nano's pins plug straight into the holes. | **Snapped breadboards:** boards lock together and move as one; **Un-snap** separates one, keeping its parts and wires. |
 
 ### Measuring and debugging
 
 | | |
 |---|---|
-| ![Hovering the transistor's base pin shows 0.72 V](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png?v=a94d1ba) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png) |
+| ![Hovering the transistor's base pin shows 0.72 V](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png?v=be53fda) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png?v=be53fda) |
 | **Voltage probe:** hover over any pin while simulating to read its voltage. | **Meters:** small windows beside each part show its live voltage, current and power. |
-| ![A two-channel oscilloscope showing a PWM signal and a tone, and a voltmeter reading the PWM average](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oscilloscope.png) | ![The pin activity window beside the RGB color mixer, showing three PWM outputs and three analog inputs](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/pin-activity.png) |
+| ![A two-channel oscilloscope showing a PWM signal and a tone, and a voltmeter reading the PWM average](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oscilloscope.png?v=be53fda) | ![The pin activity window beside the RGB color mixer, showing three PWM outputs and three analog inputs](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/pin-activity.png?v=be53fda) |
 | **Oscilloscope and voltmeter:** the scope shows pin 9's PWM and a 1 kHz tone; the voltmeter reads the PWM average. | **Pin activity:** a window listing what every Arduino pin is doing, with PWM duty, frequency and analog voltages. |
 
 ### Displays and lights
 
 | | |
 |---|---|
-| ![A 16×2 LCD showing the temperature read from an NTC sensor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/lcd.png) | ![A 128×64 OLED display showing text and a bouncing ball](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oled.png) |
+| ![A 16×2 LCD showing the temperature read from an NTC sensor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/lcd.png?v=be53fda) | ![A 128×64 OLED display showing text and a bouncing ball](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oled.png?v=be53fda) |
 | **LCD thermometer:** an NTC sensor's temperature on a 16×2 LCD, in °C and °F. | **OLED display:** an SSD1306 128×64 OLED over I²C, drawn by the Adafruit SSD1306 library. |
-| ![A 4-digit 7-segment display counting seconds and tenths on a breadboard](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stopwatch-4digit.png) | ![A WS2812 LED strip showing a rainbow](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ws2812-strip.png) |
+| ![A 4-digit 7-segment display counting seconds and tenths on a breadboard](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stopwatch-4digit.png?v=be53fda) | ![A WS2812 LED strip showing a rainbow](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ws2812-strip.png?v=be53fda) |
 | **4-digit stopwatch:** a multiplexed 7-segment display counts seconds and tenths. | **RGB LED strip:** 16 WS2812 LEDs driven by the Adafruit NeoPixel library. |
 
 ### Inputs and sensors
 
 | | |
 |---|---|
-| ![Dragging the analog joystick while two servos follow it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/joystick-servos.png) | ![An RC522 RFID reader with a card on it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/rfid.png) |
+| ![Dragging the analog joystick while two servos follow it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/joystick-servos.png?v=be53fda) | ![An RC522 RFID reader with a card on it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/rfid.png?v=be53fda) |
 | **Analog joystick:** drag the stick while simulating and two servos follow it in real time. | **RFID reader:** pick a card or key fob in the reader's panel; the MFRC522 library reads its UID. |
-| ![An ultrasonic sensor and a buzzer wired to the Uno](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/parking-sensor.png) | ![A light-dependent resistor and an LED on a breadboard, the LED glowing in the dark](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/night-light.png) |
+| ![An ultrasonic sensor and a buzzer wired to the Uno](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/parking-sensor.png?v=be53fda) | ![A light-dependent resistor and an LED on a breadboard, the LED glowing in the dark](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/night-light.png?v=be53fda) |
 | **Parking sensor:** the closer the object in front of the ultrasonic sensor, the faster the buzzer beeps. | **Night light:** a light-dependent resistor senses the dark and the LED glows brighter. |
 
 ### Motors and power
 
 | | |
 |---|---|
-| ![A DC motor with a fan spun by a TA6586 motor driver](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dc-motor.png) | ![A stepper motor with a position arm, driven by an A4988](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stepper-arm.png) |
+| ![A DC motor with a fan spun by a TA6586 motor driver](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dc-motor.png?v=be53fda) | ![A stepper motor with a position arm, driven by an A4988](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stepper-arm.png?v=be53fda) |
 | **DC motor:** a TA6586 H-bridge speeds a motor up with PWM; the fan shows direction and speed. | **Stepper motor:** an A4988 driver turns the motor; the arm and scale show its position. |
-| ![A relay module and a solid-state relay switching 12 V LED loads from the bench power supply](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/relays-power-supply.png) | ![A 9 V battery, capacitor and LED with no Arduino](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/capacitor-fade.png) |
+| ![A relay module and a solid-state relay switching 12 V LED loads from the bench power supply](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/relays-power-supply.png?v=be53fda) | ![A 9 V battery, capacitor and LED with no Arduino](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/capacitor-fade.png?v=be53fda) |
 | **Relays and power supply:** a relay module and a solid-state relay switch 12 V loads. | **No Arduino needed:** a battery charges a capacitor, and the LED fades out as it discharges. |
 
 ### The editor
 
 | | |
 |---|---|
-| ![The Examples menu, sorted by component, showing the servo motor examples](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) | ![A missing semicolon underlined in the code editor, with the compiler message in the Output tab](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/compile-error.png) |
+| ![The Examples menu, sorted by component, showing the servo motor examples](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png?v=be53fda) | ![A missing semicolon underlined in the code editor, with the compiler message in the Output tab](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/compile-error.png?v=be53fda) |
 | **Examples:** 52 ready-made circuits, sorted by component. | **Compiler errors:** mistakes are underlined in the code, with the message from the compiler below. |
-| ![Dark mode: the stepper knob example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png) | ![The interface in Spanish, with the Settings menu open](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png?v=4abb548) |
+| ![Dark mode: the stepper knob example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png?v=be53fda) | ![The interface in Spanish, with the Settings menu open](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png?v=be53fda) |
 | **Dark mode:** a mid-grey canvas keeps dark parts and black wires easy to see. | **Settings and languages:** dark mode, the code panel, pin activity and English / Español / Français. |
+| ![The Arduino reference window open on the Servo library, after pressing F1 on servo.write in the sketch](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/reference.png?v=be53fda) | |
+| **Coding reference:** the Arduino language and the libraries the examples use, searchable; F1 in the code looks up the word at the cursor. | |
 
 The screenshots live on a separate `screenshots` branch, so cloning the project as shown below does not download them.
 
