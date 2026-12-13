@@ -8,6 +8,7 @@ import { Inspector } from './ui/inspector';
 import { meterContent } from './ui/meter';
 import { SerialMonitor } from './ui/serial';
 import { PinMonitor } from './ui/pin-monitor';
+import { ReferenceWindow } from './ui/reference';
 import { Simulation } from './sim/simulation';
 import { api } from './api';
 import { EMPTY_SKETCH, EXAMPLE_GROUPS, EXAMPLES, type Example } from './examples';
@@ -620,6 +621,25 @@ function showPinMonitor(show: boolean) {
 }
 $<HTMLInputElement>('#set-pins').onchange = (e) => showPinMonitor((e.target as HTMLInputElement).checked);
 showPinMonitor(localStorage.getItem(PIN_MONITOR_KEY) === 'shown');
+
+// Arduino coding reference: a movable window, opened and closed with its toolbar button
+const REFERENCE_KEY = 'arduino-sim-lab:reference';
+const reference = new ReferenceWindow(() => showReference(false), (snippet) => {
+  if ($('#code-panel').classList.contains('collapsed')) showCodePanel(true);
+  code.insert(snippet);
+});
+function showReference(show: boolean) {
+  reference.show(show);
+  $('#btn-reference').classList.toggle('active', show);
+  $('#btn-reference').setAttribute('aria-pressed', String(show));
+  localStorage.setItem(REFERENCE_KEY, show ? 'shown' : 'hidden');
+}
+$('#btn-reference').onclick = () => showReference(!reference.visible);
+code.onHelp = (word) => {
+  reference.lookUp(word);
+  showReference(true);
+};
+showReference(localStorage.getItem(REFERENCE_KEY) === 'shown');
 
 // Auto-routing of wires
 const AUTO_ROUTE_KEY = 'arduino-sim-lab:auto-route';

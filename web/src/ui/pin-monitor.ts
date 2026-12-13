@@ -2,6 +2,7 @@ import { PinState, type AVRIOPort } from 'avr8js';
 import { CLOCK_HZ } from '../sim/avr';
 import type { Simulation } from '../sim/simulation';
 import { t } from '../i18n';
+import { Floating } from './float-win';
 
 /** How often the window refreshes, in milliseconds of real time. */
 const SAMPLE_MS = 100;
@@ -57,6 +58,7 @@ export class PinMonitor {
   private listeners: [AVRIOPort, (value: number, old: number) => void][] = [];
   private timer = 0;
   private windowStart = 0;
+  private floating: Floating;
 
   constructor(private onClose: () => void) {
     this.win = document.createElement('div');
@@ -78,7 +80,10 @@ export class PinMonitor {
     this.note = this.win.querySelector('.pin-note')!;
     this.body = this.win.querySelector('.float-win-body')!;
     document.body.append(this.win);
-    this.makeDraggable(this.win.querySelector('.float-win-head')!);
+    this.floating = new Floating(this.win, this.win.querySelector('.float-win-head')!, POSITION_KEY, () => [
+      window.innerWidth - this.win.offsetWidth - 490,
+      70,
+    ]);
     this.build(false);
     this.showIdle();
   }
@@ -86,7 +91,7 @@ export class PinMonitor {
   show(visible: boolean) {
     this.win.hidden = !visible;
     if (visible) {
-      this.placeWindow();
+      this.floating.place();
       if (this.sim) this.attach(this.sim);
     } else {
       this.stopSampling();
@@ -319,50 +324,6 @@ export class PinMonitor {
   }
 
   // ------------------------------------------------------------ moving the window
-
-  private placeWindow() {
-    const saved = localStorage.getItem(POSITION_KEY);
-    let x = window.innerWidth - this.win.offsetWidth - 490;
-    let y = 70;
-    if (saved) {
-      try {
-        [x, y] = JSON.parse(saved);
-      } catch {
-        /* keep the default */
-      }
-    }
-    this.moveTo(x, y);
-  }
-
-  private moveTo(x: number, y: number) {
-    // Keep the title bar on screen so the window can always be moved back
-    const maxX = window.innerWidth - Math.min(this.win.offsetWidth, 120);
-    const maxY = window.innerHeight - 40;
-    this.win.style.left = `${Math.round(Math.max(0, Math.min(maxX, x)))}px`;
-    this.win.style.top = `${Math.round(Math.max(0, Math.min(maxY, y)))}px`;
-  }
-
-  private makeDraggable(handle: HTMLElement) {
-    handle.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button') || e.button !== 0) return;
-      e.preventDefault();
-      const start = { x: e.clientX, y: e.clientY, left: this.win.offsetLeft, top: this.win.offsetTop };
-      handle.setPointerCapture(e.pointerId);
-      const move = (ev: PointerEvent) => this.moveTo(start.left + ev.clientX - start.x, start.top + ev.clientY - start.y);
-      const up = () => {
-        handle.removeEventListener('pointermove', move);
-        handle.removeEventListener('pointerup', up);
-        handle.removeEventListener('pointercancel', up);
-        localStorage.setItem(POSITION_KEY, JSON.stringify([this.win.offsetLeft, this.win.offsetTop]));
-      };
-      handle.addEventListener('pointermove', move);
-      handle.addEventListener('pointerup', up);
-      handle.addEventListener('pointercancel', up);
-    });
-    window.addEventListener('resize', () => {
-      if (!this.win.hidden) this.moveTo(this.win.offsetLeft, this.win.offsetTop);
-    });
-  }
 }
 
 /** Data-space address of each port's PIN register (what an input reads). */

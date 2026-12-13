@@ -7,6 +7,8 @@
  */
 import { es } from './es';
 import { fr } from './fr';
+import { referenceEs } from './reference-es';
+import { referenceFr } from './reference-fr';
 
 export type Lang = 'en' | 'es' | 'fr';
 export const LANGUAGES: [Lang, string][] = [
@@ -15,7 +17,10 @@ export const LANGUAGES: [Lang, string][] = [
   ['fr', 'Français'],
 ];
 const STORAGE_KEY = 'arduino-sim-lab:language';
-const DICTIONARIES: Record<Exclude<Lang, 'en'>, Record<string, string>> = { es, fr };
+const DICTIONARIES: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
+  es: { ...referenceEs, ...es },
+  fr: { ...referenceFr, ...fr },
+};
 
 function pickLanguage(): Lang {
   try {
