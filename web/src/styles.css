@@ -62,15 +62,14 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 /* Darker while the mouse button is held down, so a click visibly registers */
 .toolbar button.reset:active:not(:disabled) { background: #24587f; border-color: #24587f; }
 .toolbar button.reset:disabled { background: #2c3b47; border-color: #3b4c59; color: #9fb0bd; opacity: 1; }
-.settings-menu .menu-list { left: auto; right: 0; min-width: 300px; }
+.settings-menu .menu-list { left: auto; right: 0; min-width: 240px; }
 .setting {
   display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer; user-select: none;
 }
 .setting:hover { background: #eef6f6; }
-.setting > span { flex: 1; }
+.setting > span { flex: 1; white-space: nowrap; }
 .setting.sub { padding-left: 30px; }
 .setting[hidden] { display: none; }
-.setting small { display: block; color: var(--muted); font-size: 12px; }
 /* A switch drawn on the checkbox itself */
 .setting input[type=checkbox] {
   appearance: none; -webkit-appearance: none; flex: none; position: relative; margin: 0; padding: 0;

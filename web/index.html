@@ -50,29 +50,29 @@
       <div class="menu settings-menu">
         <button id="btn-settings" title="Settings">⚙ <span class="label" data-i18n>Settings</span> ▾</button>
         <div class="menu-list">
-          <label class="setting">
-            <span><span data-i18n>Dark mode</span><small data-i18n>Easier on the eyes; parts stay on a mid-grey canvas</small></span>
+          <label class="setting" title="Easier on the eyes; parts stay on a mid-grey canvas">
+            <span data-i18n>Dark mode</span>
             <input type="checkbox" role="switch" id="set-dark" />
           </label>
-          <label class="setting">
-            <span><span data-i18n>Show code panel</span><small data-i18n>The sketch editor and Serial Monitor on the right</small></span>
+          <label class="setting" title="The sketch editor and Serial Monitor on the right">
+            <span data-i18n>Show code panel</span>
             <input type="checkbox" role="switch" id="set-code" checked />
           </label>
-          <label class="setting">
-            <span><span data-i18n>Show pin activity</span><small data-i18n>A window you can move, showing what each Arduino pin is doing</small></span>
+          <label class="setting" title="A window you can move, showing what each Arduino pin is doing">
+            <span data-i18n>Show pin activity</span>
             <input type="checkbox" role="switch" id="set-pins" />
           </label>
-          <label class="setting">
-            <span><span data-i18n>Auto-route wires</span><small data-i18n>Click two pins and the wire finds a clean path around the parts; moving a part re-routes its wires</small></span>
+          <label class="setting" title="Click two pins and the wire finds a clean path around the parts; moving a part re-routes its wires">
+            <span data-i18n>Auto-route wires</span>
             <input type="checkbox" role="switch" id="set-route" />
           </label>
-          <label class="setting sub">
-            <span><span data-i18n>Keep parts apart</span><small data-i18n>A part dropped on another moves to the nearest clear spot, and Re-route all wires moves parts off each other first. Turn off to keep parts exactly where you put them</small></span>
+          <label class="setting sub" title="A part dropped on another moves to the nearest clear spot, and Re-route all wires moves parts off each other first. Turn off to keep parts exactly where you put them">
+            <span data-i18n>Keep parts apart</span>
             <input type="checkbox" role="switch" id="set-apart" checked />
           </label>
-          <button id="btn-reroute"><span data-i18n>Re-route all wires</span><small data-i18n>Tidy every wire in the circuit at once (Undo puts them back)</small></button>
-          <label class="setting">
-            <span><span data-i18n>Language</span><small data-i18n>The page reloads in the new language; your circuit is kept</small></span>
+          <button id="btn-reroute" title="Tidy every wire in the circuit at once (Undo puts them back)"><span data-i18n>Re-route all wires</span></button>
+          <label class="setting" title="The page reloads in the new language; your circuit is kept">
+            <span data-i18n>Language</span>
             <select id="set-lang"></select>
           </label>
         </div>

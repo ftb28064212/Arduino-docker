@@ -61,7 +61,7 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 |---|---|
 | ![The Examples menu, sorted by component, showing the servo motor examples](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png) | ![A missing semicolon underlined in the code editor, with the compiler message in the Output tab](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/compile-error.png) |
 | **Examples:** 52 ready-made circuits, sorted by component. | **Compiler errors:** mistakes are underlined in the code, with the message from the compiler below. |
-| ![Dark mode: the stepper knob example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png) | ![The interface in Spanish, with the Settings menu open](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png) |
+| ![Dark mode: the stepper knob example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png) | ![The interface in Spanish, with the Settings menu open](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png?v=4abb548) |
 | **Dark mode:** a mid-grey canvas keeps dark parts and black wires easy to see. | **Settings and languages:** dark mode, the code panel, pin activity and English / Español / Français. |
 
 The screenshots live on a separate `screenshots` branch, so cloning the project as shown below does not download them.
