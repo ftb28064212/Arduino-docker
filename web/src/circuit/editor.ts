@@ -828,8 +828,16 @@ export class CircuitEditor {
     if (isBreadboard(part)) return { x: p.x, y: p.y, dir: -1 };
     const r = this.partBounds(part);
     const gaps = [r.x + r.w - p.x, r.y + r.h - p.y, p.x - r.x, p.y - r.y]; // right, down, left, up
-    let dir = 0;
-    for (let d = 1; d < 4; d++) if (gaps[d] < gaps[dir]) dir = d;
+    // Leave by the nearest edge that no other pin of the part is in the way of
+    const others = this.pinsOf(part.id).filter((q) => q.name !== ref.pin);
+    const blocked = (d: number) =>
+      others.some((q) => {
+        const along = [q.x - p.x, q.y - p.y, p.x - q.x, p.y - q.y][d];
+        const across = d % 2 ? q.x - p.x : q.y - p.y;
+        return along > 0.5 && along <= gaps[d] && Math.abs(across) < 3;
+      });
+    const order = [0, 1, 2, 3].sort((a, b) => gaps[a] - gaps[b]);
+    const dir = order.find((d) => !blocked(d)) ?? order[0];
     const dist = Math.max(gaps[dir] + ESCAPE, 2.4);
     const esc = { x: p.x + [1, 0, -1, 0][dir] * dist, y: p.y + [0, 1, 0, -1][dir] * dist };
     return { x: p.x, y: p.y, dir, esc };
