@@ -226,7 +226,7 @@ export class CircuitEditor {
     const board = def.board && this.boardPart();
     if (board) {
       this.events.notice(
-        t('Only one Arduino per circuit: this one already has {board} ({id}). Delete it first to use a different board.', { board: t(partDef(board.type).label), id: board.id }),
+        t('Only one Arduino or ATtiny per circuit: this one already has {board} ({id}). Delete it first to use a different one.', { board: t(partDef(board.type).label), id: board.id }),
       );
       return;
     }

@@ -164,7 +164,7 @@ export function buildPalette(root: HTMLElement, onAdd: (type: string) => void): 
         if (!def.board) continue;
         tile.classList.toggle('blocked', present);
         tile.draggable = !present;
-        tile.title = present ? t('Only one Arduino per circuit. Delete the current board to use this one.') : t(def.description);
+        tile.title = present ? t('Only one Arduino or ATtiny per circuit. Delete the current one to use this one.') : t(def.description);
       }
     },
   };

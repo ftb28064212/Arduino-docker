@@ -68,7 +68,7 @@ export class Inspector {
       <div class="actions">
         <button data-act="rotate" ${running ? 'disabled' : ''} title="${t('Rotate (R)')}">⟳ ${t('Rotate')}</button>
         ${this.editor.hasMeter(part.id) ? `<button data-act="meter" class="${part.meter ? 'active' : ''}" aria-pressed="${!!part.meter}" title="${t('Show a small window next to the part with its live voltage, current or resistance (M)')}">📟 ${t('Meter')}</button>` : ''}
-        <button data-act="duplicate" ${running || def.board ? 'disabled' : ''} title="${def.board ? t('Only one Arduino per circuit') : t('Duplicate (Ctrl+D)')}">⧉ ${t('Duplicate')}</button>
+        <button data-act="duplicate" ${running || def.board ? 'disabled' : ''} title="${def.board ? t('Only one Arduino or ATtiny per circuit') : t('Duplicate (Ctrl+D)')}">⧉ ${t('Duplicate')}</button>
         ${part.type.startsWith('breadboard') ? `<button data-act="unsnap" ${running || !this.editor.isSnapped(part.id) ? 'disabled' : ''} title="${this.editor.isSnapped(part.id) ? t('Separate this breadboard from the breadboards it is snapped to, keeping its parts and wires') : t('Not snapped to another breadboard')}">⇹ ${t('Un-snap')}</button>` : ''}
         <button data-act="delete" class="danger" ${running ? 'disabled' : ''} title="${t('Delete (Del)')}">${t('Delete')}</button>
       </div>`;

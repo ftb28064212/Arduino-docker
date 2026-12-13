@@ -2536,6 +2536,175 @@ void loop() {}
  * The Examples menu: examples sorted by the component they show off. An example can sit under
  * several components. `section` starts a new heading in the menu.
  */
+// ------------------------------------------------------------ ATtiny chips
+
+EXAMPLES.push({
+  name: 'ATtiny85 blink',
+  description: 'An ATtiny85 on a breadboard blinks an LED, powered by a 3 V coin cell: no Arduino board needed.',
+  code: `// ATtiny85 blink. The chip runs on its own, powered by a 3 V coin cell
+// (anything from 1.8 to 5.5 V will do), at 8 MHz from its internal clock.
+// Pin numbers are the PBx numbers: pin 1 is PB1, physical pin 6,
+// which ATTinyCore also calls LED_BUILTIN.
+const int LED_PIN = 1;
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_PIN, HIGH);
+  delay(500);
+  digitalWrite(LED_PIN, LOW);
+  delay(500);
+}
+`,
+  parts: [
+    { id: 'bat1', type: 'battery-coin', x: 0, y: 60 },
+    { id: 'breadboard1', type: 'breadboard-half', x: 100, y: 0 },
+    { id: 'ic1', type: 'attiny85', on: ['VCC', 'breadboard1', 'e10'] },
+    { id: 'r1', type: 'resistor', rotate: 90, props: { value: 220 }, on: ['1', 'breadboard1', 'b18'] },
+    { id: 'led1', type: 'led', rotate: 180, props: { color: 'red' }, on: ['A', 'breadboard1', 'g18'] },
+  ],
+  wires: [
+    ['bat1:+', 'breadboard1:tp.1', RED, [[14.4, 125], [-6, 125], [-6, 24]]],
+    ['bat1:-', 'breadboard1:bn.1', BLACK, [[33.6, 177.6]]],
+    ['breadboard1:a10', 'breadboard1:tp.10', RED],
+    ['breadboard1:j13', 'breadboard1:bn.13', BLACK],
+    ['breadboard1:a12', 'breadboard1:a18', ORANGE],
+    ['breadboard1:f19', 'breadboard1:bn.21', BLACK, [[306.4, 110.4]]],
+  ],
+});
+
+EXAMPLES.push({
+  name: 'ATtiny85 knob dimmer',
+  description: 'Turn the knob and an ATtiny85 dims an LED with PWM, printing the reading over its software Serial.',
+  code: `// ATtiny85 dimmer: the knob on A1 (PB2, physical pin 7) sets the
+// brightness of the LED on PB4 (physical pin 3) with analogWrite().
+//
+// The ATtiny85 has no serial port, so ATTinyCore sends Serial in software:
+// TX is PB0 (physical pin 5) and RX is PB1 (pin 6). On a real chip you
+// would read it with a USB-serial adapter; here the Serial Monitor shows it.
+// Type a number from 0 to 1023 to set the brightness instead of the knob.
+const int KNOB = A1;    // PB2
+const int LED_PIN = 4;  // PB4, PWM
+
+int manual = -1;  // set from the Serial Monitor
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(9600);
+  Serial.println("ATtiny85 dimmer");
+}
+
+void loop() {
+  if (Serial.available()) {
+    manual = Serial.parseInt();
+    while (Serial.available()) Serial.read();  // drop the rest of the line
+    Serial.print("Set to ");
+    Serial.println(manual);
+  }
+  int level = analogRead(KNOB);
+  if (manual >= 0) level = manual;
+  analogWrite(LED_PIN, level / 4);
+  Serial.print("Level: ");
+  Serial.println(level);
+  delay(500);
+}
+`,
+  parts: [
+    { id: 'bat1', type: 'battery-aa', props: { cells: 3 }, x: 0, y: 60 },
+    { id: 'breadboard1', type: 'breadboard-half', x: 100, y: 0 },
+    { id: 'ic1', type: 'attiny85', on: ['VCC', 'breadboard1', 'e10'] },
+    { id: 'pot1', type: 'potentiometer', x: 171.4, y: -90 },
+    { id: 'r1', type: 'resistor', rotate: 90, props: { value: 220 }, on: ['1', 'breadboard1', 'e18'] },
+    { id: 'led1', type: 'led', props: { color: 'yellow' }, on: ['A', 'breadboard1', 'd18'] },
+  ],
+  wires: [
+    ['bat1:+', 'breadboard1:tp.1', RED, [[9.8, 24]]],
+    ['bat1:-', 'breadboard1:bn.1', BLACK, [[19.4, 40], [90, 40], [90, 177.6]]],
+    ['breadboard1:tn.29', 'breadboard1:bn.29', BLACK, [[402, 14.4], [402, 177.6]]],
+    ['breadboard1:a10', 'breadboard1:tp.10', RED],
+    ['breadboard1:j13', 'breadboard1:bn.13', BLACK],
+    ['breadboard1:j12', 'breadboard1:j18', ORANGE],
+    ['breadboard1:e17', 'breadboard1:tn.14', BLACK, [[244, 81.6]]],
+    ['pot1:SIG', 'breadboard1:a11', GREEN],
+    ['pot1:VCC', 'breadboard1:tp.13', RED, [[220.4, -3], [229.6, -3]]],
+    ['pot1:GND', 'breadboard1:tn.9', BLACK, [[200.4, 4], [191.2, 4]]],
+  ],
+});
+
+EXAMPLES.push({
+  name: 'ATtiny84 pedestrian crossing',
+  description: 'An ATtiny84 runs a traffic light: press the button and it turns red so pedestrians can cross.',
+  code: `// Pedestrian crossing on an ATtiny84, powered by three AA cells (4.5 V).
+// ATTinyCore numbers the pins clockwise: 0-7 are PA0-PA7 and
+// 8, 9, 10 are PB2, PB1, PB0. See the pin labels on the chip.
+const int RED_LED = 5;     // PA5, physical pin 8
+const int YELLOW_LED = 4;  // PA4, physical pin 9
+const int GREEN_LED = 3;   // PA3, physical pin 10
+const int BUTTON = 10;     // PB0, physical pin 2, to GND when pressed
+
+void light(int pin) {
+  digitalWrite(RED_LED, pin == RED_LED);
+  digitalWrite(YELLOW_LED, pin == YELLOW_LED);
+  digitalWrite(GREEN_LED, pin == GREEN_LED);
+}
+
+void setup() {
+  pinMode(RED_LED, OUTPUT);
+  pinMode(YELLOW_LED, OUTPUT);
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(BUTTON, INPUT_PULLUP);
+  light(GREEN_LED);
+}
+
+void loop() {
+  if (digitalRead(BUTTON) == LOW) {  // someone wants to cross
+    delay(1000);
+    light(YELLOW_LED);
+    delay(2000);
+    light(RED_LED);                   // cars stop, pedestrians walk
+    delay(5000);
+    for (int i = 0; i < 4; i++) {     // nearly time to go again
+      digitalWrite(YELLOW_LED, HIGH);
+      delay(300);
+      digitalWrite(YELLOW_LED, LOW);
+      delay(300);
+    }
+    light(GREEN_LED);
+  }
+}
+`,
+  parts: [
+    { id: 'bat1', type: 'battery-aa', props: { cells: 3 }, x: 0, y: 60 },
+    { id: 'breadboard1', type: 'breadboard-half', x: 100, y: 0 },
+    { id: 'ic1', type: 'attiny84', on: ['GND', 'breadboard1', 'e5'] },
+    { id: 'r1', type: 'resistor', rotate: 90, props: { value: 220 }, on: ['1', 'breadboard1', 'b14'] },
+    { id: 'r2', type: 'resistor', rotate: 90, props: { value: 220 }, on: ['1', 'breadboard1', 'b18'] },
+    { id: 'r3', type: 'resistor', rotate: 90, props: { value: 220 }, on: ['1', 'breadboard1', 'b22'] },
+    { id: 'led1', type: 'led', rotate: 180, props: { color: 'red' }, on: ['A', 'breadboard1', 'g14'] },
+    { id: 'led2', type: 'led', rotate: 180, props: { color: 'yellow' }, on: ['A', 'breadboard1', 'g18'] },
+    { id: 'led3', type: 'led', rotate: 180, props: { color: 'green' }, on: ['A', 'breadboard1', 'g22'] },
+    { id: 'btn1', type: 'pushbutton', rotate: 90, props: { color: 'blue' }, on: ['1.l', 'breadboard1', 'a28'] },
+  ],
+  wires: [
+    ['bat1:+', 'breadboard1:tp.1', RED, [[9.8, 24]]],
+    ['bat1:-', 'breadboard1:bn.1', BLACK, [[19.4, 40], [90, 40], [90, 177.6]]],
+    ['breadboard1:tp.29', 'breadboard1:bp.29', RED, [[395, 24], [395, 168]]],
+    ['breadboard1:tn.29', 'breadboard1:bn.29', BLACK, [[402, 14.4], [402, 177.6]]],
+    ['breadboard1:a5', 'breadboard1:tn.5', BLACK],
+    ['breadboard1:j5', 'breadboard1:bp.5', RED],
+    ['breadboard1:a11', 'breadboard1:a14', ORANGE, [[210.4, -8], [239.2, -8]]],
+    ['breadboard1:a10', 'breadboard1:a18', YELLOW, [[200.8, -16], [277.6, -16]]],
+    ['breadboard1:a9', 'breadboard1:a22', GREEN, [[191.2, -24], [316, -24]]],
+    ['breadboard1:f15', 'breadboard1:bn.16', BLACK, [[258.4, 110.4]]],
+    ['breadboard1:f19', 'breadboard1:bn.20', BLACK, [[296.8, 110.4]]],
+    ['breadboard1:f23', 'breadboard1:bn.25', BLACK, [[344.8, 110.4]]],
+    ['breadboard1:j6', 'breadboard1:j28', BLUE, [[162.4, 195], [373.6, 195]]],
+    ['breadboard1:j26', 'breadboard1:bn.26', BLACK],
+  ],
+});
+
 export interface ExampleGroup {
   section?: string;
   name: string;
@@ -2570,4 +2739,5 @@ export const EXAMPLE_GROUPS: ExampleGroup[] = [
   { name: 'Capacitors', examples: ['Capacitor fade (no Arduino)', '555 blinker (no Arduino)'] },
   { name: 'Power & converters', examples: ['Buck & boost converters (no Arduino)', 'Relays & power supply', 'Voltage divider'] },
   { name: 'Measuring tools', examples: ['Oscilloscope & voltmeter', 'Voltage divider', 'Buck & boost converters (no Arduino)'] },
+  { section: 'Microcontrollers', name: 'ATtiny chips', examples: ['ATtiny85 blink', 'ATtiny85 knob dimmer', 'ATtiny84 pedestrian crossing'] },
 ];

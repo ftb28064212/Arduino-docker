@@ -140,6 +140,17 @@ function boardFqbn(): string | null {
   return null;
 }
 
+/**
+ * The baud rate a sketch opens Serial at, for chips whose Serial is bit-banged
+ * (the simulator has to know it to read the bits). Null when it doesn't use Serial.
+ */
+function sketchBaud(source: string): number | null {
+  const plain = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  if (!/\bSerial\s*\.\s*begin\b/.test(plain)) return null;
+  const m = plain.match(/\bSerial\s*\.\s*begin\s*\(\s*(\d+)/);
+  return m ? Number(m[1]) : 9600;
+}
+
 function updateBoardLabel() {
   const board = editor.parts.find((p) => partDef(p.type).board);
   $('#board-label').textContent = board ? `→ ${t(partDef(board.type).label)}` : t('(no board in circuit)');
@@ -198,7 +209,7 @@ async function startSimulation() {
   if (sim || starting) return;
   const hasSource = editor.parts.some((p) => partDef(p.type).source);
   if (!boardFqbn() && !hasSource) {
-    alertDialog(t('Nothing to power the circuit'), t('Drag an Arduino Uno or Nano, a battery or a power supply onto the canvas first.'));
+    alertDialog(t('Nothing to power the circuit'), t('Drag an Arduino Uno or Nano, an ATtiny chip, a battery or a power supply onto the canvas first.'));
     return;
   }
   starting = true;
@@ -214,6 +225,7 @@ async function startSimulation() {
       parts: editor.parts,
       wires: editor.wires,
       hex,
+      serialBaud: sketchBaud(code.code),
       elementOf: (id) => editor.elementOf(id),
       pinsOf: editor.pinsOf,
       onSerial: (text) => serial.write(text),

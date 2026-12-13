@@ -1,30 +1,6 @@
-import {
-  avrInstruction,
-  AVRADC,
-  adcConfig,
-  AVREEPROM,
-  EEPROMMemoryBackend,
-  eepromConfig,
-  AVRIOPort,
-  AVRSPI,
-  AVRTimer,
-  AVRTWI,
-  AVRUSART,
-  CPU,
-  portBConfig,
-  portCConfig,
-  portDConfig,
-  spiConfig,
-  timer0Config,
-  timer1Config,
-  timer2Config,
-  twiConfig,
-  usart0Config,
-  type TWIEventHandler,
-} from 'avr8js';
+import { avrInstruction, AVRTWI, CPU, type AVRIOPort, type TWIEventHandler } from 'avr8js';
+import { MCUS, type McuId, type McuPeripherals, type McuSpec } from './mcu';
 
-export const CLOCK_HZ = 16_000_000;
-const FLASH_BYTES = 0x8000;
 
 /** Parse an Intel HEX file into a flash image. */
 export function loadHex(source: string, target: Uint8Array) {
@@ -73,34 +49,41 @@ class EmptyTWIBus implements TWIEventHandler {
   }
 }
 
-/** An ATmega328P (Arduino Uno / Nano) with its peripherals. */
+/** A microcontroller (ATmega328P, ATtiny85, ...) with its peripherals. */
 export class AVRRunner {
-  readonly program = new Uint16Array(FLASH_BYTES / 2);
+  readonly spec: McuSpec;
+  readonly program: Uint16Array;
   readonly cpu: CPU;
-  readonly portB: AVRIOPort;
-  readonly portC: AVRIOPort;
-  readonly portD: AVRIOPort;
-  readonly usart: AVRUSART;
-  readonly adc: AVRADC;
-  readonly eeprom: AVREEPROM;
-  readonly twi: AVRTWI;
-  readonly spi: AVRSPI;
+  readonly ports: McuPeripherals['ports'];
+  readonly usart: McuPeripherals['usart'];
+  readonly adc: McuPeripherals['adc'];
+  readonly eeprom: McuPeripherals['eeprom'];
+  readonly twi: McuPeripherals['twi'];
+  readonly spi: McuPeripherals['spi'];
+  readonly comparator: McuPeripherals['comparator'];
 
-  constructor(hex: string) {
+  constructor(hex: string, mcu: McuId = 'atmega328p') {
+    this.spec = MCUS[mcu];
+    this.program = new Uint16Array(this.spec.flashBytes / 2);
     loadHex(hex, new Uint8Array(this.program.buffer));
-    this.cpu = new CPU(this.program);
-    new AVRTimer(this.cpu, timer0Config);
-    new AVRTimer(this.cpu, timer1Config);
-    new AVRTimer(this.cpu, timer2Config);
-    this.portB = new AVRIOPort(this.cpu, portBConfig);
-    this.portC = new AVRIOPort(this.cpu, portCConfig);
-    this.portD = new AVRIOPort(this.cpu, portDConfig);
-    this.usart = new AVRUSART(this.cpu, usart0Config, CLOCK_HZ);
-    this.adc = new AVRADC(this.cpu, adcConfig);
-    this.eeprom = new AVREEPROM(this.cpu, new EEPROMMemoryBackend(1024), eepromConfig);
-    this.twi = new AVRTWI(this.cpu, twiConfig, CLOCK_HZ);
-    this.twi.eventHandler = new EmptyTWIBus(this.twi);
-    this.spi = new AVRSPI(this.cpu, spiConfig, CLOCK_HZ);
+    this.cpu = new CPU(this.program, this.spec.sramBytes);
+    const p = this.spec.build(this.cpu);
+    this.ports = p.ports;
+    this.usart = p.usart;
+    this.adc = p.adc;
+    this.eeprom = p.eeprom;
+    this.twi = p.twi;
+    this.spi = p.spi;
+    this.comparator = p.comparator;
+    if (this.twi) this.twi.eventHandler = new EmptyTWIBus(this.twi);
+  }
+
+  get clockHz() {
+    return this.spec.clockHz;
+  }
+
+  port(name: string): AVRIOPort {
+    return (this.ports as Record<string, AVRIOPort>)[name];
   }
 
   /** Execute instructions until the cycle counter reaches `until`. */

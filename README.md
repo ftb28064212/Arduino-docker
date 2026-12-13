@@ -1,6 +1,6 @@
 # Arduino Sim Lab
 
-A browser-based Arduino simulator that runs in Docker. You build circuits by dragging parts onto a canvas and wiring them, the way Tinkercad Circuits works. You write the sketch in a code editor and run it on an emulated ATmega328P.
+A browser-based Arduino simulator that runs in Docker. You build circuits by dragging parts onto a canvas and wiring them, the way Tinkercad Circuits works. You write the sketch in a code editor and run it on an emulated ATmega328P (Arduino Uno or Nano), or on a bare ATtiny85 or ATtiny84 chip.
 
 ![The editor running the Button example: parts palette, circuit canvas, code editor and Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/overview.png?v=be53fda)
 
@@ -18,6 +18,8 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 |---|---|
 | ![An Arduino Nano plugged into a breadboard, blinking an LED](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/nano-breadboard.png?v=be53fda) | ![Three breadboards snapped together, with the Un-snap button in the selected board's panel](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/breadboards-snapped.png?v=be53fda) |
 | **Nano on a breadboard:** the Nano's pins plug straight into the holes. | **Snapped breadboards:** boards lock together and move as one; **Un-snap** separates one, keeping its parts and wires. |
+| ![An ATtiny85 on a breadboard powered by AA cells, dimming an LED from a knob, with its Serial output shown](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/attiny85.png?v=b6d2992) | ![An ATtiny84 running a pedestrian crossing with three LEDs and a button](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/attiny84.png?v=b6d2992) |
+| **ATtiny85:** a bare chip on a breadboard, powered by AA cells; its software Serial shows in the Serial Monitor. | **ATtiny84:** a pedestrian crossing traffic light with a button. |
 
 ### Measuring and debugging
 
@@ -60,7 +62,7 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 | | |
 |---|---|
 | ![The Examples menu, sorted by component, showing the servo motor examples](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png?v=be53fda) | ![A missing semicolon underlined in the code editor, with the compiler message in the Output tab](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/compile-error.png?v=be53fda) |
-| **Examples:** 52 ready-made circuits, sorted by component. | **Compiler errors:** mistakes are underlined in the code, with the message from the compiler below. |
+| **Examples:** 55 ready-made circuits, sorted by component. | **Compiler errors:** mistakes are underlined in the code, with the message from the compiler below. |
 | ![Dark mode: the stepper knob example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png?v=be53fda) | ![The interface in Spanish, with the Settings menu open](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png?v=be53fda) |
 | **Dark mode:** a mid-grey canvas keeps dark parts and black wires easy to see. | **Settings and languages:** dark mode, the code panel, pin activity and English / Español / Français. |
 | ![The Arduino reference window open on the Servo library, after pressing F1 on servo.write in the sketch](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/reference.png?v=be53fda) | |
@@ -199,15 +201,27 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
    **⟲ Reset Simulation** restarts the sketch from the beginning, like pressing the board's reset button. The circuit is locked while the simulation runs; stop it to edit again.
 6. **Save.** **Save** (Ctrl+S) stores the project on the server, in the `/data` volume, and **Open** lists saved projects. **File ▾** downloads or imports projects as JSON, and also exports the sketch or the compiled `.hex`. The current project is also autosaved in the browser.
 
-**Examples ▾** contains 52 ready-made circuits, sorted by component. Point at a component on the left, such as LEDs, Potentiometers, Servo motors or Relays, to see its examples on the right; click one to load it. Most components have two to five examples, from a first test to a small project: for example, servo motors have a sweep, a knob, a joystick, a keypad door lock and an RFID door lock. A few examples need no Arduino at all (the 555 blinker, Capacitor fade, Buck & boost converters and Voltage divider).
+**Examples ▾** contains 55 ready-made circuits, sorted by component. Point at a component on the left, such as LEDs, Potentiometers, Servo motors or Relays, to see its examples on the right; click one to load it. Most components have two to five examples, from a first test to a small project: for example, servo motors have a sweep, a knob, a joystick, a keypad door lock and an RFID door lock. A few examples need no Arduino at all (the 555 blinker, Capacitor fade, Buck & boost converters and Voltage divider), and three run on an ATtiny chip instead (under Microcontrollers → ATtiny chips).
 
 These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel, IRremote and Adafruit SSD1306 (with Adafruit GFX and BusIO). Install others from **Libraries**. Libraries installed from **Libraries** are kept in the `libraries` volume, so they survive rebuilds. When an update brings new pre-installed libraries, the server copies them into that volume at startup; it never replaces a library you installed yourself.
+
+### ATtiny chips
+
+Besides the Uno and Nano, **Boards** in the palette has two bare microcontroller chips, the **ATtiny85** (8 pins) and the **ATtiny84** (14 pins). They are programmed like an Arduino and compiled with [ATTinyCore](https://github.com/SpenceKonde/ATTinyCore), at 8 MHz from the chip's internal clock (its factory setting, no crystal needed). A chip is not a board: plug it into a breadboard and power it yourself, from VCC and GND with 1.8–5.5 V (a coin cell, AA cells or the power supply). Its outputs switch between its own VCC and GND, so a 3 V supply gives 3 V outputs, and the battery's meter shows the current the circuit draws. The chip warns, and does not run, when VCC or GND isn't connected or the supply is below 1.8 V, and warns above 5.5 V.
+
+- **Pin numbers.** On the ATtiny85, pin numbers are the PBx numbers: `digitalWrite(3, HIGH)` drives PB3, physical pin 2. On the ATtiny84, pins 0–7 are PA0–PA7 and 8, 9, 10 are PB2, PB1, PB0 (ATTinyCore's default clockwise numbering). The pins are printed on the chip, and hovering a pin shows its number, analog channel and what else it does.
+- **PWM.** `analogWrite()` works on pins 0, 1 and 4 of the ATtiny85, and 5, 6, 7 and 8 of the ATtiny84.
+- **Analog inputs.** A1–A3 on the ATtiny85 (PB2, PB4, PB3), A0–A7 on the ATtiny84. They read relative to the chip's supply voltage.
+- **Serial.** These chips have no serial port, so ATTinyCore sends and receives Serial in software: TX is PB0 and RX is PB1 on the ATtiny85 (PA1 and PA2 on the ATtiny84). The Serial Monitor shows what the chip sends and types into its RX pin, at the rate set by `Serial.begin()`. Like the real thing, it can't receive while it is sending, so read a whole line before answering it rather than echoing each character.
+- **Reset.** The RESET pin (PB5 on the ATtiny85, PB3 on the ATtiny84) has an internal pull-up; pulling it LOW restarts the sketch.
+- **Pin activity** lists the chip's own pins.
+
 
 ### Components
 
 | Category | Parts |
 |---|---|
-| Boards | Arduino Uno, Arduino Nano (ATmega328P @ 16 MHz). Drop the Nano across the middle channel of a breadboard and its pins plug into the holes; it then moves with the breadboard. |
+| Boards | Arduino Uno, Arduino Nano (ATmega328P @ 16 MHz). Drop the Nano across the middle channel of a breadboard and its pins plug into the holes; it then moves with the breadboard. ATtiny85 and ATtiny84 chips (8 MHz internal clock), powered from their own VCC and GND pins: see [ATtiny chips](#attiny-chips). |
 | Breadboards | Half and full size, with power rails. They snap together edge to edge. |
 | Passive | Resistor, ceramic capacitor (10 pF – 1 µF), electrolytic capacitor (1 µF – 2200 µF, polarized) |
 | Power | 9V battery, AA battery pack (1–4 cells), CR2032 coin cell, bench power supply (1–12 V, adjustable while running, current limit 100 mA – 3 A, live V/A readout), buck converter (LM2596: 4.5–40 V in, 1.25–35 V out, 3 A), boost converter (MT3608: 2–24 V in, 5–28 V out, 2 A); both converters are adjustable while running, about 90% efficient (the input draws the output power), limit their output current, and show the output voltage on a small display |
@@ -244,10 +258,11 @@ Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-el
 | `web/src/circuit/parts.ts` | Part registry: palette entries, properties, internal connections, simulation model |
 | `web/src/circuit/breadboard.ts` | Breadboard web component (holes on a 0.1" grid, strips, power rails) |
 | `web/src/circuit/netlist.ts` | Turns wires, breadboard strips and touching pins into electrical nets |
-| `web/src/sim/avr.ts` | ATmega328P built from avr8js peripherals; Intel HEX loader |
+| `web/src/sim/avr.ts` | The microcontroller: CPU and peripherals for the chosen chip; Intel HEX loader |
+| `web/src/sim/mcu.ts` | Chip definitions (ATmega328P, ATtiny85, ATtiny84): clock, memory, register addresses and pins; ATtiny Timer1 PWM, analog comparator and software Serial |
 | `web/src/sim/solver.ts` | Nodal-analysis DC solver with cached LU factorisations |
 | `web/src/sim/simulation.ts` | Main loop: runs the CPU, re-solves the circuit whenever a pin changes |
-| `web/src/sim/board.ts` | Arduino pins ↔ circuit (output drivers, pull-ups, ADC inputs, reset) |
+| `web/src/sim/board.ts` | Board or chip pins ↔ circuit (output drivers, pull-ups, ADC inputs, reset, an ATtiny's supply) |
 | `web/src/sim/models.ts`, `lcd.ts` | Behaviour of the digital and sensor parts |
 | `web/src/sim/analog.ts` | Capacitors, diodes, transistors, batteries, power supply, buck and boost converters, relays |
 | `web/src/sim/devices.ts` | Motors, stepper driver, 555, 74HC595, TA6586, WS2812, IR, RFID (SPI), SSD1306 OLED (I²C) |
@@ -271,7 +286,7 @@ How the simulation works: every time the firmware writes to a port, the circuit 
 
 ## Development (without Docker)
 
-You need Node 20+ and, for compiling, `arduino-cli` with the `arduino:avr` core on your `PATH`.
+You need Node 20+ and, for compiling, `arduino-cli` with the `arduino:avr` core on your `PATH`. For the ATtiny chips also install ATTinyCore: `arduino-cli core install ATTinyCore:avr --additional-urls http://drazzy.com/package_drazzy.com_index.json`.
 
 ```bash
 cd web && npm install && npm run build   # build the frontend once
@@ -291,10 +306,11 @@ For hot reload, run `npm run dev` in `web/` (port 5173, with `/api` proxied to t
 | `COMPILE_TIMEOUT_MS` | `120000` | Time limit for one compile |
 | `ALLOW_LIBRARY_INSTALL` | `true` | Set to `false` to stop users installing libraries from the UI |
 
-Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`) and `ARDUINO_LIBRARIES` (a comma-separated list, default `"Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote,Adafruit SSD1306,Adafruit GFX Library,Adafruit BusIO"`), for example `docker build --build-arg ARDUINO_LIBRARIES="Servo,LiquidCrystal,Adafruit NeoPixel" .`
+Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`), `ATTINY_CORE_URL` (the board manager index ATTinyCore is installed from, default `http://drazzy.com/package_drazzy.com_index.json`; if it can't be reached, the image is built without ATtiny support and the build log says so) and `ARDUINO_LIBRARIES` (a comma-separated list, default `"Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote,Adafruit SSD1306,Adafruit GFX Library,Adafruit BusIO"`), for example `docker build --build-arg ARDUINO_LIBRARIES="Servo,LiquidCrystal,Adafruit NeoPixel" .`
 
 ## Limitations
 
-- A circuit holds one Arduino (Uno or Nano). While it has one, the board tiles in the palette are greyed out; delete the board to switch to the other kind. Projects saved before this rule that contain several boards still open, and the first board is the one simulated. The RFID reader is the only SPI part, and it must be wired to the hardware SPI pins (D13 SCK, D11 MOSI, D12 MISO). The OLED is the only I²C part; wire it to SDA (A4) and SCL (A5), or to the Uno's SDA/SCL header. Other I²C addresses are not acknowledged, so an I²C scanner finds only the OLED. The OLED emulates the SSD1306 commands that the Adafruit SSD1306 and U8g2 libraries use; its hardware scrolling commands are accepted but do nothing. The RFID reader emulates the commands the MFRC522 library uses to find tags, read their UID and read or write blocks; key authentication always succeeds.
+- A circuit holds one microcontroller: an Arduino Uno or Nano, or an ATtiny chip. While it has one, the board tiles in the palette are greyed out; delete it to switch to another kind. Projects saved before this rule that contain several boards still open, and the first board is the one simulated. The RFID reader is the only SPI part, and it must be wired to the hardware SPI pins (D13 SCK, D11 MOSI, D12 MISO). The OLED is the only I²C part; wire it to SDA (A4) and SCL (A5), or to the Uno's SDA/SCL header. Other I²C addresses are not acknowledged, so an I²C scanner finds only the OLED. The OLED emulates the SSD1306 commands that the Adafruit SSD1306 and U8g2 libraries use; its hardware scrolling commands are accepted but do nothing. The RFID reader emulates the commands the MFRC522 library uses to find tags, read their UID and read or write blocks; key authentication always succeeds.
+- On the ATtiny chips, the RFID reader and the OLED don't work (their I²C and SPI go through the chip's USI, which isn't connected to the simulated parts), and the analog comparator is only modelled as far as Serial needs it. The simulator reads Serial's baud rate from `Serial.begin()` in the sketch; if that is a variable rather than a number, it assumes 9600. Only the 8 MHz internal clock is offered.
 - Transistor and diode models are simplified (piecewise linear), which is right for switching and biasing but not for analog amplifier design. Motors are modelled electrically (winding resistance and back-EMF), but coil inductance and flyback spikes are not, so a missing flyback diode goes unnoticed. There are no inductors or AC sources yet. The 555 is a behavioural model (thresholds at ⅓ and ⅔ of CTRL), and the IR link only carries the NEC protocol.
 - The server compiles code submitted by whoever can reach it. Run it on a trusted network, or put authentication in front of it, before exposing it to the internet.

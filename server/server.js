@@ -18,7 +18,12 @@ const ARDUINO_CLI = process.env.ARDUINO_CLI || 'arduino-cli';
 const COMPILE_TIMEOUT_MS = Number(process.env.COMPILE_TIMEOUT_MS) || 120_000;
 const MAX_CONCURRENT = Number(process.env.COMPILE_CONCURRENCY) || 2;
 const ALLOW_LIBRARY_INSTALL = process.env.ALLOW_LIBRARY_INSTALL !== 'false';
-const ALLOWED_FQBNS = new Set(['arduino:avr:uno', 'arduino:avr:nano']);
+const ALLOWED_FQBNS = new Set([
+  'arduino:avr:uno',
+  'arduino:avr:nano',
+  'ATTinyCore:avr:attinyx5:chip=85,clock=8internal',
+  'ATTinyCore:avr:attinyx4:chip=84,clock=8internal,pinmapping=anew',
+]);
 const MAX_BODY = 2 * 1024 * 1024;
 // Libraries pre-installed in the Docker image, and the folder arduino-cli compiles with
 // (a volume, so that libraries installed from the UI survive container re-creation)

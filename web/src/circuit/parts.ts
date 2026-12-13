@@ -26,7 +26,8 @@ import {
   ultrasonicModel,
 } from '../sim/models';
 import { lcdModel } from '../sim/lcd';
-import { boardModel } from '../sim/board';
+import { boardModel, type BoardSpec } from '../sim/board';
+import { atmega328Pins, attiny84Pins, attiny85Pins } from '../sim/mcu';
 import './svg-parts';
 import {
   batteryModel,
@@ -108,7 +109,7 @@ export interface PartDef {
   /** Friendly pin descriptions shown on hover. */
   pinLabels?: Record<string, string>;
   model: ModelFactory;
-  board?: { fqbn: string };
+  board?: BoardSpec;
   /** Other parts can be plugged into this one (they move with it). */
   container?: boolean;
   /** Can act as the circuit's 0 V reference when there is no Arduino (its "-" pin). */
@@ -137,6 +138,42 @@ export interface MeterSpec {
 
 const COLORS = ['red', 'green', 'blue', 'yellow', 'orange', 'white', 'purple'];
 
+const dip = (label: string, pins: string[], labels?: Record<string, string>) => (el: any) =>
+  (el.props = { label, pins, labels });
+
+const ARDUINO_SUPPLIES: [string, number][] = [
+  ['5V', 5],
+  ['3.3V', 3.3],
+  ['IOREF', 5],
+  ['VIN', 5],
+];
+const UNO: BoardSpec = {
+  fqbn: 'arduino:avr:uno',
+  mcu: 'atmega328p',
+  pins: atmega328Pins(false),
+  gnd: 'GND.1',
+  reset: 'RESET',
+  supplies: ARDUINO_SUPPLIES,
+  led: { port: 'B', bit: 5 },
+};
+const NANO: BoardSpec = { ...UNO, fqbn: 'arduino:avr:nano', pins: atmega328Pins(true) };
+const ATTINY85: BoardSpec = {
+  fqbn: 'ATTinyCore:avr:attinyx5:chip=85,clock=8internal',
+  mcu: 'attiny85',
+  pins: attiny85Pins,
+  gnd: 'GND',
+  vcc: 'VCC',
+  reset: 'RESET',
+};
+const ATTINY84: BoardSpec = {
+  fqbn: 'ATTinyCore:avr:attinyx4:chip=84,clock=8internal,pinmapping=anew',
+  mcu: 'attiny84',
+  pins: attiny84Pins,
+  gnd: 'GND',
+  vcc: 'VCC',
+  reset: 'RESET',
+};
+
 export const PARTS: PartDef[] = [
   {
     type: 'arduino-uno',
@@ -145,14 +182,14 @@ export const PARTS: PartDef[] = [
     tag: 'wokwi-arduino-uno',
     description: 'ATmega328P microcontroller board, 16 MHz.',
     defaults: {},
-    board: { fqbn: 'arduino:avr:uno' },
+    board: UNO,
     container: true,
     internal: () => [
       ['GND.1', 'GND.2', 'GND.3'],
       ['A4', 'A4.2'],
       ['A5', 'A5.2'],
     ],
-    model: boardModel(false),
+    model: boardModel(UNO),
   },
   {
     type: 'arduino-nano',
@@ -161,7 +198,7 @@ export const PARTS: PartDef[] = [
     tag: 'wokwi-arduino-nano',
     description: 'Compact ATmega328P board. Drop it across the middle of a breadboard and its pins plug into the holes.',
     defaults: {},
-    board: { fqbn: 'arduino:avr:nano' },
+    board: NANO,
     internal: () => [
       ['GND.1', 'GND.2', 'GND.3'],
       ['5V', '5V.2'],
@@ -170,7 +207,57 @@ export const PARTS: PartDef[] = [
       ['13', '13.2'],
       ['RESET', 'RESET.2', 'RESET.3'],
     ],
-    model: boardModel(true),
+    model: boardModel(NANO),
+  },
+  {
+    type: 'attiny85',
+    label: 'ATtiny85',
+    category: 'Boards',
+    tag: 'sim-dip',
+    description:
+      'Tiny 8-pin microcontroller (8 KB flash, 8 MHz internal clock), programmed like an Arduino. Plug it into a breadboard and power it from VCC and GND with 1.8–5.5 V, for example a coin cell or the power supply. Pins 0–4 are PB0–PB4; analogWrite() works on 0, 1 and 4. Serial sends on PB0 and receives on PB1.',
+    defaults: {},
+    board: ATTINY85,
+    apply: dip('ATtiny85', ['RESET', 'PB3', 'PB4', 'GND', 'PB0', 'PB1', 'PB2', 'VCC'], { RESET: 'RST' }),
+    pinLabels: {
+      RESET: '1: Reset (active LOW, internal pull-up) · PB5 · A0',
+      PB3: '2: PB3 · pin 3 · A3',
+      PB4: '3: PB4 · pin 4 · A2 · PWM',
+      GND: '4: GND',
+      PB0: '5: PB0 · pin 0 · PWM · Serial TX',
+      PB1: '6: PB1 · pin 1 · PWM · Serial RX',
+      PB2: '7: PB2 · pin 2 · A1 · INT0',
+      VCC: '8: Supply (1.8–5.5 V)',
+    },
+    model: boardModel(ATTINY85),
+  },
+  {
+    type: 'attiny84',
+    label: 'ATtiny84',
+    category: 'Boards',
+    tag: 'sim-dip',
+    description:
+      '14-pin microcontroller (8 KB flash, 8 MHz internal clock) with 11 I/O pins, programmed like an Arduino. Plug it into a breadboard and power it from VCC and GND with 1.8–5.5 V. Pins 0–7 are PA0–PA7 (all analog inputs), 8–10 are PB2, PB1, PB0; analogWrite() works on 5, 6, 7 and 8. Serial sends on PA1 and receives on PA2.',
+    defaults: {},
+    board: ATTINY84,
+    apply: dip('ATtiny84', ['VCC', 'PB0', 'PB1', 'RESET', 'PB2', 'PA7', 'PA6', 'PA5', 'PA4', 'PA3', 'PA2', 'PA1', 'PA0', 'GND'], { RESET: 'RST' }),
+    pinLabels: {
+      VCC: '1: Supply (1.8–5.5 V)',
+      PB0: '2: PB0 · pin 10',
+      PB1: '3: PB1 · pin 9',
+      RESET: '4: Reset (active LOW, internal pull-up) · PB3',
+      PB2: '5: PB2 · pin 8 · PWM · INT0',
+      PA7: '6: PA7 · pin 7 · A7 · PWM',
+      PA6: '7: PA6 · pin 6 · A6 · PWM',
+      PA5: '8: PA5 · pin 5 · A5 · PWM',
+      PA4: '9: PA4 · pin 4 · A4',
+      PA3: '10: PA3 · pin 3 · A3',
+      PA2: '11: PA2 · pin 2 · A2 · Serial RX',
+      PA1: '12: PA1 · pin 1 · A1 · Serial TX',
+      PA0: '13: PA0 · pin 0 · A0',
+      GND: '14: GND',
+    },
+    model: boardModel(ATTINY84),
   },
   {
     type: 'breadboard-half',
@@ -679,8 +766,6 @@ const ANALOG_PARTS: PartDef[] = [
 ];
 
 /** DIP chips: pin names in pin-number order (pin 1 first). */
-const dip = (label: string, pins: string[], labels?: Record<string, string>) => (el: any) =>
-  (el.props = { label, pins, labels });
 
 const DEVICE_PARTS: PartDef[] = [
   {

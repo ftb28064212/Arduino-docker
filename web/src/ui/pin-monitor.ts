@@ -1,5 +1,6 @@
 import { PinState, type AVRIOPort } from 'avr8js';
-import { CLOCK_HZ } from '../sim/avr';
+import { atmega328Pins, pinRegister, type McuPin } from '../sim/mcu';
+import { partDef } from '../circuit/parts';
 import type { Simulation } from '../sim/simulation';
 import { t } from '../i18n';
 import { Floating } from './float-win';
@@ -12,9 +13,11 @@ const POSITION_KEY = 'arduino-sim-lab:pin-monitor-position';
 
 interface PinRow {
   name: string;
+  /** The pin's name on the board or chip part. */
+  pin: string;
   /** What the pin is also used for, shown after its name. */
   note: string;
-  port?: 'B' | 'C' | 'D';
+  port?: string;
   bit?: number;
   adc?: number;
   pwm?: boolean;
@@ -29,18 +32,23 @@ interface PinRow {
   el?: { row: HTMLTableRowElement; mode: HTMLElement; main: HTMLElement; extra: HTMLElement; dot: HTMLElement; trace: HTMLCanvasElement };
 }
 
-/** The ATmega328P's pins as an Arduino Uno or Nano names them. */
-function boardPins(nano: boolean): PinRow[] {
-  const notes: Record<string, string> = { D0: 'RX', D1: 'TX', D13: 'LED', A4: 'SDA', A5: 'SCL' };
-  const pwm = new Set([3, 5, 6, 9, 10, 11]);
-  const rows: Omit<PinRow, 'level' | 'since' | 'high' | 'edges' | 'history' | 'wired'>[] = [];
-  for (let i = 0; i <= 13; i++) {
-    const name = `D${i}`;
-    rows.push({ name, note: notes[name] ?? '', port: i < 8 ? 'D' : 'B', bit: i < 8 ? i : i - 8, pwm: pwm.has(i) });
-  }
-  for (let i = 0; i <= 5; i++) rows.push({ name: `A${i}`, note: notes[`A${i}`] ?? '', port: 'C', bit: i, adc: i });
-  if (nano) for (const i of [6, 7]) rows.push({ name: `A${i}`, note: '', adc: i });
-  return rows.map((r) => ({ ...r, wired: false, level: false, since: 0, high: 0, edges: 0, history: [] }));
+/** Rows for a board's or chip's pins. */
+function boardPins(pins: McuPin[]): PinRow[] {
+  return pins.map((p) => ({
+    name: p.label,
+    pin: p.pin,
+    note: p.note ?? '',
+    port: p.port,
+    bit: p.bit,
+    adc: p.adc,
+    pwm: p.pwm,
+    wired: false,
+    level: false,
+    since: 0,
+    high: 0,
+    edges: 0,
+    history: [],
+  }));
 }
 
 /**
@@ -84,7 +92,7 @@ export class PinMonitor {
       window.innerWidth - this.win.offsetWidth - 490,
       70,
     ]);
-    this.build(false);
+    this.build(atmega328Pins(false));
     this.showIdle();
   }
 
@@ -104,17 +112,17 @@ export class PinMonitor {
     this.sim = sim;
     if (this.win.hidden) return;
     if (!sim.boardType) {
-      this.build(false);
+      this.build(atmega328Pins(false));
       this.showIdle(t('There is no Arduino in this circuit.'));
       return;
     }
-    this.build(sim.boardType.includes('nano'));
+    this.build(partDef(sim.boardType).board!.pins);
     const { avr } = sim;
-    this.ports = { B: avr.portB, C: avr.portC, D: avr.portD };
+    this.ports = avr.ports as Record<string, AVRIOPort>;
     const now = avr.cpu.cycles;
     this.windowStart = now;
     for (const p of this.pins) {
-      p.wired = sim.boardId !== null && sim.isConnected(sim.boardId, p.name.replace(/^D/, ''));
+      p.wired = sim.boardId !== null && sim.isConnected(sim.boardId, p.pin);
       p.since = now;
       p.level = p.port ? this.ports[p.port].pinState(p.bit!) === PinState.High : false;
     }
@@ -155,8 +163,8 @@ export class PinMonitor {
     }
   }
 
-  private build(nano: boolean) {
-    this.pins = boardPins(nano);
+  private build(pins: McuPin[]) {
+    this.pins = boardPins(pins);
     const table = document.createElement('table');
     table.className = 'pin-table';
     // Fixed column widths, so the table doesn't shift as the values change
@@ -223,7 +231,7 @@ export class PinMonitor {
     const now = avr.cpu.cycles;
     const span = now - this.windowStart;
     if (span <= 0) return; // paused or still compiling the first frame
-    const seconds = span / CLOCK_HZ;
+    const seconds = span / this.sim.clockHz;
     for (const p of this.pins) {
       const el = p.el!;
       let duty: number;
@@ -257,7 +265,7 @@ export class PinMonitor {
           state = 'idle';
         } else {
           // Inputs: read what the pin sees right now
-          const high = !!(avr.cpu.data[pinRegister(p.port)] & (1 << p.bit!));
+          const high = !!(avr.cpu.data[pinRegister(this.ports[p.port])] & (1 << p.bit!));
           duty = high ? 1 : 0;
           mode = pinState === PinState.InputPullUp ? t('Input pull-up') : t('Input');
           value = high ? 'HIGH' : 'LOW';
@@ -274,7 +282,7 @@ export class PinMonitor {
         mode = t('Analog in');
         value = `${volts.toFixed(2)} V`;
         state = 'analog';
-        duty = volts / 5;
+        duty = volts / Math.max(1, avr.adc.avcc);
       }
       p.high = 0;
       p.edges = 0;
@@ -324,11 +332,6 @@ export class PinMonitor {
   }
 
   // ------------------------------------------------------------ moving the window
-}
-
-/** Data-space address of each port's PIN register (what an input reads). */
-function pinRegister(port: 'B' | 'C' | 'D'): number {
-  return { B: 0x23, C: 0x26, D: 0x29 }[port];
 }
 
 /**

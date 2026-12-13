@@ -1,6 +1,7 @@
 import { t as tr } from '../i18n';
 import { avrInstruction, type AVRTWI, type CPU, type TWIEventHandler } from 'avr8js';
-import { AVRRunner, CLOCK_HZ } from './avr';
+import { AVRRunner } from './avr';
+import { SoftSerial } from './mcu';
 import { Solver } from './solver';
 import { referenceModel, TIME_STEP } from './analog';
 import type { I2cDevice, SimContext, SimModel, SpiDevice } from './model';
@@ -15,6 +16,8 @@ export interface SimulationOptions {
   hex: string;
   elementOf(id: string): any;
   pinsOf(id: string): WorldPin[];
+  /** Baud rate the sketch opens Serial at, for chips that bit-bang it; null when it doesn't use Serial. */
+  serialBaud?: number | null;
   onSerial(text: string): void;
   onStatus(status: { speed: number; time: number }): void;
   onWarning(partId: string, warning: string | undefined): void;
@@ -27,6 +30,9 @@ const FRAME_BUDGET_MS = 28;
 
 export class Simulation {
   readonly avr: AVRRunner;
+  /** Clock rate of the simulated microcontroller. */
+  readonly clockHz: number;
+  private softSerial: SoftSerial | null = null;
   /** Part type of the simulated Arduino board, or null when the circuit has none. */
   readonly boardType: string | null;
   /** Part id of the simulated Arduino board, or null. */
@@ -58,7 +64,8 @@ export class Simulation {
     }
     if (boards.length > 1) opts.log(tr('Note: only the first Arduino board is simulated.'));
     // Without a board the CPU never executes; it only keeps time and runs scheduled events.
-    this.avr = new AVRRunner(boards.length ? opts.hex : '');
+    this.avr = new AVRRunner(boards.length ? opts.hex : '', boards.length ? partDef(boards[0].type).board!.mcu : undefined);
+    this.clockHz = this.avr.clockHz;
     this.boardType = boards[0]?.type ?? null;
     this.boardId = boards[0]?.id ?? null;
 
@@ -108,9 +115,9 @@ export class Simulation {
       const ctx: SimContext = {
         node: (pin) => nodeFor(pinKey(part.id, pin)),
         connected: (pin) => this.isConnected(part.id, pin),
-        time: () => this.avr.cpu.cycles / CLOCK_HZ,
+        time: () => this.avr.cpu.cycles / this.clockHz,
         schedule: (seconds, fn) => {
-          this.avr.cpu.addClockEvent(fn, Math.max(1, Math.round(seconds * CLOCK_HZ)));
+          this.avr.cpu.addClockEvent(fn, Math.max(1, Math.round(seconds * this.clockHz)));
         },
         markDirty: () => {
           this.dirty = true;
@@ -149,25 +156,39 @@ export class Simulation {
     }
     this.boardModel = board;
     if (spiDevices.length) {
-      const spi = this.avr.spi;
+      const spi = this.avr.spi!;
       spi.onByte = (value) => {
         let reply = 0xff; // MISO idles high
         for (const dev of spiDevices) if (dev.selected()) reply = dev.transfer(value);
         this.avr.cpu.addClockEvent(() => spi.completeTransfer(reply), spi.transferCycles);
       };
     }
-    if (i2cDevices.length) this.avr.twi.eventHandler = new I2cBus(this.avr.cpu, this.avr.twi, i2cDevices);
+    if (i2cDevices.length && this.avr.twi) this.avr.twi.eventHandler = new I2cBus(this.avr.cpu, this.avr.twi, i2cDevices, this.clockHz);
     this.addReferences(net.netOf, board ? boards[0] : null, sources);
     this.solver.setNodeCount(nodeOfNet.size);
     if (this.models.some((m) => m.model.transient)) {
-      this.stepCycles = Math.round(TIME_STEP * CLOCK_HZ);
+      this.stepCycles = Math.round(TIME_STEP * this.clockHz);
       this.avr.cpu.addClockEvent(this.onStep, this.stepCycles);
     }
 
-    this.avr.usart.onByteTransmit = (byte) => {
+    const received = (byte: number) => {
       this.serialBuf += String.fromCharCode(byte);
-      this.txLedUntil = this.avr.cpu.cycles + CLOCK_HZ * 0.05;
+      this.txLedUntil = this.avr.cpu.cycles + this.clockHz * 0.05;
     };
+    if (this.avr.usart) {
+      this.avr.usart.onByteTransmit = received;
+    } else if (boards.length && this.avr.spec.softSerial && opts.serialBaud) {
+      const { tx, rx } = this.avr.spec.softSerial;
+      this.softSerial = new SoftSerial(
+        this.avr.cpu,
+        this.clockHz,
+        opts.serialBaud,
+        [this.avr.port(tx[0]), tx[1]],
+        [this.avr.port(rx[0]), rx[1]],
+        this.avr.comparator,
+        received,
+      );
+    }
   }
 
   /**
@@ -250,7 +271,9 @@ export class Simulation {
 
   /** Send text to the Arduino's serial port. */
   serialWrite(text: string) {
-    for (const ch of text) this.rxQueue.push(ch.charCodeAt(0) & 0xff);
+    const bytes = [...text].map((ch) => ch.charCodeAt(0) & 0xff);
+    if (this.softSerial) this.softSerial.write(bytes);
+    else this.rxQueue.push(...bytes);
   }
 
   start() {
@@ -287,7 +310,7 @@ export class Simulation {
       }
       if (!changed) break;
     }
-    const t = this.avr.cpu.cycles / CLOCK_HZ;
+    const t = this.avr.cpu.cycles / this.clockHz;
     for (let i = 0; i < models.length; i++) models[i].model.update?.(v, t);
     if (this.tickDue) {
       // Commit the time step; once nothing moves any more, stop stepping until the next change
@@ -320,12 +343,12 @@ export class Simulation {
     this.lastTs = ts;
     const { cpu } = this.avr;
     const startCycles = cpu.cycles;
-    const target = cpu.cycles + dt * CLOCK_HZ;
+    const target = cpu.cycles + dt * this.clockHz;
     const deadline = performance.now() + FRAME_BUDGET_MS;
     try {
       while (cpu.cycles < target && performance.now() < deadline) {
         const chunkEnd = Math.min(target, cpu.cycles + 20000);
-        if (this.rxQueue.length && this.avr.usart.writeByte(this.rxQueue[0])) this.rxQueue.shift();
+        if (this.rxQueue.length && this.avr.usart?.writeByte(this.rxQueue[0])) this.rxQueue.shift();
         if (!this.boardModel || this.boardModel.halted) {
           // No Arduino, or held in reset
           this.idle(chunkEnd);
@@ -343,7 +366,7 @@ export class Simulation {
       return;
     }
     if (this.dirty) this.solve();
-    const t = cpu.cycles / CLOCK_HZ;
+    const t = cpu.cycles / this.clockHz;
     for (const entry of this.models) {
       entry.model.frame?.(t);
       if (entry.model.warning !== entry.warning) {
@@ -356,7 +379,7 @@ export class Simulation {
       this.opts.onSerial(this.serialBuf);
       this.serialBuf = '';
     }
-    this.opts.onStatus({ speed: dt > 0 ? (cpu.cycles - startCycles) / (dt * CLOCK_HZ) : 1, time: t });
+    this.opts.onStatus({ speed: dt > 0 ? (cpu.cycles - startCycles) / (dt * this.clockHz) : 1, time: t });
     this.raf = requestAnimationFrame(this.frame);
   };
 }
@@ -372,9 +395,10 @@ class I2cBus implements TWIEventHandler {
     private cpu: CPU,
     private twi: AVRTWI,
     private devices: I2cDevice[],
+    private clockHz: number,
   ) {}
   private after(bits: number, fn: () => void) {
-    const cycles = Math.max(1, Math.round((bits * CLOCK_HZ) / this.twi.sclFrequency));
+    const cycles = Math.max(1, Math.round((bits * this.clockHz) / this.twi.sclFrequency));
     this.cpu.addClockEvent(fn, cycles);
   }
   private finish() {
