@@ -13,7 +13,7 @@ FROM node:22-bookworm-slim
 
 ARG ARDUINO_CLI_VERSION=1.6.0
 # Libraries pre-installed in the image, comma-separated (more can be added from the UI)
-ARG ARDUINO_LIBRARIES="Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote,Adafruit SSD1306,Adafruit GFX Library,Adafruit BusIO"
+ARG ARDUINO_LIBRARIES="Servo,LiquidCrystal,Stepper,Keypad,MFRC522,Adafruit NeoPixel,IRremote,Adafruit SSD1306,Adafruit GFX Library,Adafruit BusIO,Tiny4kOLED"
 ARG TARGETARCH
 # Arduino core for the ATtiny85 / ATtiny84 chips (ATTinyCore), from its board manager index
 ARG ATTINY_CORE_URL=http://drazzy.com/package_drazzy.com_index.json

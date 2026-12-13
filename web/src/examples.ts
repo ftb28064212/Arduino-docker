@@ -2634,6 +2634,74 @@ void loop() {
 });
 
 EXAMPLES.push({
+  name: 'ATtiny85 OLED display',
+  description: 'An ATtiny85 drives a 128×64 OLED over I²C with the Tiny4kOLED library: text, its uptime and a bouncing block.',
+  code: `// ATtiny85 + SSD1306 OLED. The ATtiny85 has no I²C hardware, but its USI
+// (Universal Serial Interface) does the job: SDA is PB0 (physical pin 5)
+// and SCL is PB2 (physical pin 7). ATTinyCore's Wire library uses it.
+//
+// The Adafruit SSD1306 library needs a 1 KB screen buffer and the chip has
+// only 512 bytes of RAM, so this sketch uses Tiny4kOLED, which writes
+// straight to the display instead.
+#include <Tiny4kOLED.h>
+
+int pos = 0;   // left edge of the bouncing block
+int step = 4;
+
+void setup() {
+  // 128x64 screen, the right way up ("r" = rotated init sequence)
+  oled.begin(128, 64, sizeof(tiny4koled_init_128x64r), tiny4koled_init_128x64r);
+  oled.clear();
+  oled.on();
+  oled.setFont(FONT8X16);
+  oled.setCursor(32, 0);   // x in pixels, y in 8-pixel pages
+  oled.print(F("ATtiny85"));
+  oled.setFont(FONT6X8);
+  oled.setCursor(13, 2);
+  oled.print(F("OLED over USI I2C"));
+}
+
+void loop() {
+  // Uptime in seconds, in the big font
+  oled.setFont(FONT8X16);
+  oled.setCursor(0, 4);
+  oled.print(F("Up: "));
+  oled.print(millis() / 1000);
+  oled.print(F(" s"));
+  oled.clearToEOL();
+
+  // A block bouncing along the bottom page: one byte is 8 pixels tall
+  oled.setCursor(0, 7);
+  oled.startData();
+  for (int x = 0; x < 128; x++) {
+    oled.sendData(x >= pos && x < pos + 16 ? 0x3C : 0x00);
+  }
+  oled.endData();
+  pos += step;
+  if (pos <= 0 || pos >= 112) step = -step;
+  delay(20);
+}
+`,
+  parts: [
+    { id: 'bat1', type: 'battery-aa', props: { cells: 3 }, x: 0, y: 60 },
+    { id: 'breadboard1', type: 'breadboard-half', x: 100, y: 0 },
+    { id: 'ic1', type: 'attiny85', on: ['VCC', 'breadboard1', 'e10'] },
+    { id: 'oled1', type: 'oled-ssd1306', x: 239.2, y: 215, props: { color: 'white', address: '0x3C' } },
+  ],
+  wires: [
+    ['bat1:+', 'breadboard1:tp.1', RED, [[9.8, 24]]],
+    ['bat1:-', 'breadboard1:bn.1', BLACK, [[19.4, 40], [90, 40], [90, 177.6]]],
+    ['breadboard1:tp.29', 'breadboard1:bp.29', RED, [[395, 24], [395, 168]]],
+    ['breadboard1:a10', 'breadboard1:tp.10', RED],
+    ['breadboard1:j13', 'breadboard1:bn.13', BLACK],
+    ['oled1:GND', 'breadboard1:bn.20', BLACK],
+    ['oled1:VCC', 'breadboard1:bp.21', RED],
+    ['oled1:SDA', 'breadboard1:a13', BLUE, [[325.6, 205], [414, 205], [414, -10], [229.6, -10]]],
+    ['oled1:SCL', 'breadboard1:a11', YELLOW, [[316, 198], [423.6, 198], [423.6, -19.6], [210.4, -19.6]]],
+  ],
+});
+
+EXAMPLES.push({
   name: 'ATtiny84 pedestrian crossing',
   description: 'An ATtiny84 runs a traffic light: press the button and it turns red so pedestrians can cross.',
   code: `// Pedestrian crossing on an ATtiny84, powered by three AA cells (4.5 V).
@@ -2739,5 +2807,5 @@ export const EXAMPLE_GROUPS: ExampleGroup[] = [
   { name: 'Capacitors', examples: ['Capacitor fade (no Arduino)', '555 blinker (no Arduino)'] },
   { name: 'Power & converters', examples: ['Buck & boost converters (no Arduino)', 'Relays & power supply', 'Voltage divider'] },
   { name: 'Measuring tools', examples: ['Oscilloscope & voltmeter', 'Voltage divider', 'Buck & boost converters (no Arduino)'] },
-  { section: 'Microcontrollers', name: 'ATtiny chips', examples: ['ATtiny85 blink', 'ATtiny85 knob dimmer', 'ATtiny84 pedestrian crossing'] },
+  { section: 'Microcontrollers', name: 'ATtiny chips', examples: ['ATtiny85 blink', 'ATtiny85 knob dimmer', 'ATtiny85 OLED display', 'ATtiny84 pedestrian crossing'] },
 ];

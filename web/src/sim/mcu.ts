@@ -28,6 +28,7 @@ import {
   PinState,
   type CPU,
 } from 'avr8js';
+import { Usi } from './usi';
 
 type AVRInterruptConfig = Parameters<CPU['setInterruptFlag']>[0];
 
@@ -57,6 +58,7 @@ export interface McuPeripherals {
   twi?: AVRTWI;
   spi?: AVRSPI;
   comparator?: AnalogComparator;
+  usi?: Usi;
 }
 
 export interface McuSpec {
@@ -265,20 +267,22 @@ const attiny85: McuSpec = {
       },
       adcReferences: [ADCReference.AVCC, ADCReference.AREF, ADCReference.Internal1V1, ADCReference.Internal2V56],
     };
+    const B = new AVRIOPort(cpu, portB);
     return {
-      ports: { B: new AVRIOPort(cpu, portB) },
+      ports: { B },
       adc: new AVRADC(cpu, adc),
       eeprom: new AVREEPROM(cpu, new EEPROMMemoryBackend(this.eepromBytes), { ...tinyEeprom, eepromReadyInterrupt: 6 }),
       comparator: new AnalogComparator(cpu, 7),
+      usi: new Usi(cpu, { port: B, bit: 0 }, { port: B, bit: 2 }, { start: 13, ovf: 14 }),
     };
   },
 };
 
 /** ATtiny85 pins: ATTinyCore's pin numbers are the PBx numbers (pin 3 is PB3). */
 export const attiny85Pins: McuPin[] = [
-  { pin: 'PB0', label: 'PB0', note: 'TX', port: 'B', bit: 0, pwm: true },
+  { pin: 'PB0', label: 'PB0', note: 'TX SDA', port: 'B', bit: 0, pwm: true },
   { pin: 'PB1', label: 'PB1', note: 'RX', port: 'B', bit: 1, pwm: true },
-  { pin: 'PB2', label: 'PB2', note: 'A1', port: 'B', bit: 2, adc: 1 },
+  { pin: 'PB2', label: 'PB2', note: 'A1 SCL', port: 'B', bit: 2, adc: 1 },
   { pin: 'PB3', label: 'PB3', note: 'A3', port: 'B', bit: 3, adc: 3 },
   { pin: 'PB4', label: 'PB4', note: 'A2', port: 'B', bit: 4, adc: 2, pwm: true },
 ];
@@ -367,11 +371,13 @@ const attiny84: McuSpec = {
       },
       adcReferences: [ADCReference.AVCC, ADCReference.AREF, ADCReference.Internal1V1, ADCReference.Reserved],
     };
+    const A = new AVRIOPort(cpu, portA);
     return {
-      ports: { A: new AVRIOPort(cpu, portA), B: new AVRIOPort(cpu, portB) },
+      ports: { A, B: new AVRIOPort(cpu, portB) },
       adc: new AVRADC(cpu, adc),
       eeprom: new AVREEPROM(cpu, new EEPROMMemoryBackend(this.eepromBytes), { ...tinyEeprom, eepromReadyInterrupt: 14 }),
       comparator: new AnalogComparator(cpu, 12),
+      usi: new Usi(cpu, { port: A, bit: 6 }, { port: A, bit: 4 }, { start: 15, ovf: 16 }),
     };
   },
 };
@@ -382,9 +388,9 @@ export const attiny84Pins: McuPin[] = [
   { pin: 'PA1', label: 'PA1', note: 'TX', port: 'A', bit: 1, adc: 1 },
   { pin: 'PA2', label: 'PA2', note: 'RX', port: 'A', bit: 2, adc: 2 },
   { pin: 'PA3', label: 'PA3', note: 'A3', port: 'A', bit: 3, adc: 3 },
-  { pin: 'PA4', label: 'PA4', note: 'A4', port: 'A', bit: 4, adc: 4 },
+  { pin: 'PA4', label: 'PA4', note: 'A4 SCL', port: 'A', bit: 4, adc: 4 },
   { pin: 'PA5', label: 'PA5', note: 'A5', port: 'A', bit: 5, adc: 5, pwm: true },
-  { pin: 'PA6', label: 'PA6', note: 'A6', port: 'A', bit: 6, adc: 6, pwm: true },
+  { pin: 'PA6', label: 'PA6', note: 'A6 SDA', port: 'A', bit: 6, adc: 6, pwm: true },
   { pin: 'PA7', label: 'PA7', note: 'A7', port: 'A', bit: 7, adc: 7, pwm: true },
   { pin: 'PB2', label: 'PB2', note: 'D8', port: 'B', bit: 2, pwm: true },
   { pin: 'PB1', label: 'PB1', note: 'D9', port: 'B', bit: 1 },

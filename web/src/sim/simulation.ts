@@ -1,6 +1,7 @@
 import { t as tr } from '../i18n';
 import { avrInstruction, type AVRTWI, type CPU, type TWIEventHandler } from 'avr8js';
 import { AVRRunner } from './avr';
+import { PinI2cBus } from './usi';
 import { SoftSerial } from './mcu';
 import { Solver } from './solver';
 import { referenceModel, TIME_STEP } from './analog';
@@ -137,13 +138,15 @@ export class Simulation {
         },
         i2c: (device) => {
           const b = boards[0];
-          if (!b) return false;
+          const pins = b && partDef(b.type).board!.i2c;
+          if (!pins) return false;
           const wired =
-            sameNet(pinKey(part.id, device.pins.sda), pinKey(b.id, 'A4')) &&
-            sameNet(pinKey(part.id, device.pins.scl), pinKey(b.id, 'A5'));
+            sameNet(pinKey(part.id, device.pins.sda), pinKey(b.id, pins.sda)) &&
+            sameNet(pinKey(part.id, device.pins.scl), pinKey(b.id, pins.scl));
           if (wired) i2cDevices.push(device);
           return wired;
         },
+        i2cPins: () => (boards[0] && partDef(boards[0].type).board!.i2c) || null,
       };
       // Models keep a reference to part.props so live edits (sensor sliders) apply immediately
       for (const [k, v] of Object.entries(def.defaults)) if (!(k in part.props)) part.props[k] = v;
@@ -164,6 +167,13 @@ export class Simulation {
       };
     }
     if (i2cDevices.length && this.avr.twi) this.avr.twi.eventHandler = new I2cBus(this.avr.cpu, this.avr.twi, i2cDevices, this.clockHz);
+    else if (i2cDevices.length && this.avr.usi) {
+      // No TWI: follow the bus pin by pin (the ATtiny's USI)
+      const usi = this.avr.usi;
+      usi.bus = new PinI2cBus(usi.sdaPin, usi.sclPin, i2cDevices);
+      const pins = partDef(boards[0].type).board!.i2c!;
+      this.avr.busPins.add(pins.sda).add(pins.scl);
+    }
     this.addReferences(net.netOf, board ? boards[0] : null, sources);
     this.solver.setNodeCount(nodeOfNet.size);
     if (this.models.some((m) => m.model.transient)) {
@@ -354,8 +364,11 @@ export class Simulation {
           this.idle(chunkEnd);
           continue;
         }
+        const words = this.avr.program.length;
         while (cpu.cycles < chunkEnd) {
           avrInstruction(cpu);
+          // Relative jumps wrap around the end of flash (avr-gcc relies on it on 8 KB chips)
+          if (cpu.pc >>> 0 >= words) cpu.pc = ((cpu.pc % words) + words) % words;
           cpu.tick();
           if (this.dirty) this.solve();
         }

@@ -148,4 +148,9 @@ export const referenceEs: Record<string, string> = {
   "The full reference is at {link}.": "La referencia completa está en {link}.",
   "Reference": "Referencia",
   "Arduino coding reference (F1 in the code editor looks up the word at the cursor)": "Referencia de programación de Arduino (F1 en el editor de código busca la palabra del cursor)",
+  "OLED on ATtiny (Tiny4kOLED)": "OLED en ATtiny (Tiny4kOLED)",
+  "Sets up a 128×64 SSD1306 OLED. Tiny4kOLED draws straight to the display instead of keeping a screen buffer, so it fits in an ATtiny's 512 bytes of RAM. It creates the oled object itself; the init sequence ending in r shows the picture the right way up.": "Prepara una OLED SSD1306 de 128×64. Tiny4kOLED dibuja directamente en la pantalla en lugar de guardar una copia en memoria, así que cabe en los 512 bytes de RAM de un ATtiny. Crea el objeto oled por sí misma; la secuencia de inicio que acaba en r muestra la imagen del derecho.",
+  "Wire SDA to PB0 and SCL to PB2 on the ATtiny85 (PA6 and PA4 on the ATtiny84). It works on the Uno and Nano too.": "Conecta SDA a PB0 y SCL a PB2 en el ATtiny85 (PA6 y PA4 en el ATtiny84). También funciona en el Uno y el Nano.",
+  "Choose a font (FONT6X8 or FONT8X16), move the cursor (x in pixels, y in pages: rows 8 pixels tall, 0–7) and write. The text appears at once; clearToEOL() blanks the rest of the line.": "Elige una fuente (FONT6X8 o FONT8X16), mueve el cursor (x en píxeles, y en páginas: filas de 8 píxeles de alto, 0–7) y escribe. El texto aparece al momento; clearToEOL() borra el resto de la línea.",
+  "Draw raw pixels: each byte is a column of 8 pixels in the current page, lowest bit at the top, and the cursor moves one column right.": "Dibuja píxeles sueltos: cada byte es una columna de 8 píxeles de la página actual, con el bit más bajo arriba, y el cursor avanza una columna a la derecha.",
 };

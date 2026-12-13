@@ -24,10 +24,12 @@ export interface SimContext {
    */
   spi(device: SpiDevice): boolean;
   /**
-   * Attach an I²C device to the Arduino's hardware I²C bus (A4 SDA, A5 SCL).
-   * Returns false when its SDA/SCL pins are not wired there.
+   * Attach an I²C device to the microcontroller's I²C bus (A4 SDA, A5 SCL on an
+   * Arduino). Returns false when its SDA/SCL pins are not wired there.
    */
   i2c(device: I2cDevice): boolean;
+  /** The pins the microcontroller's I²C bus is on, or null without one. */
+  i2cPins(): { sda: string; scl: string } | null;
 }
 
 export interface I2cDevice {

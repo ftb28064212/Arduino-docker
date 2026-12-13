@@ -27,6 +27,8 @@ export interface BoardSpec {
    */
   vcc?: string;
   supplies?: [string, number][];
+  /** The pins an I²C device's SDA and SCL go to. */
+  i2c?: { sda: string; scl: string };
   /** The on-board LED (the Uno's "L"). */
   led?: { port: string; bit: number };
 }
@@ -137,7 +139,7 @@ export const boardModel =
           if (p.node < 0) continue;
           const volts = v[p.node] - ground;
           if (p.adc !== undefined) avr.adc.channelValues[p.adc] = Math.min(vcc, Math.max(0, volts));
-          if (!p.port) continue;
+          if (!p.port || avr.busPins.has(p.pin)) continue;
           // Schmitt trigger input with a little hysteresis
           const level = p.level ? volts > 0.3 * vcc : volts > 0.6 * vcc;
           if (level !== p.level) {

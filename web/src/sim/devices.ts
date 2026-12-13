@@ -790,7 +790,7 @@ export const mfrc522Model: ModelFactory = (el, part, ctx) => {
 /** Parameter bytes that follow each multi-byte SSD1306 command. */
 const SSD1306_PARAMS: Record<number, number> = {
   0x20: 1, 0x21: 2, 0x22: 2, 0x26: 6, 0x27: 6, 0x29: 5, 0x2a: 5, 0x81: 1, 0x8d: 1,
-  0xa3: 2, 0xa8: 1, 0xd3: 1, 0xd5: 1, 0xd8: 1, 0xd9: 1, 0xda: 1, 0xdb: 1,
+  0xa3: 2, 0xa8: 1, 0xad: 1, 0xd3: 1, 0xd5: 1, 0xd8: 1, 0xd9: 1, 0xda: 1, 0xdb: 1,
 };
 
 /**
@@ -921,7 +921,12 @@ export const ssd1306Model: ModelFactory = (el, part, ctx) => {
           el.show(lit, contrast / 255);
         } else el.show(null);
       }
-      model.warning = wired ? undefined : tr('Wire the display to the I²C pins: SDA → A4, SCL → A5.');
+      const bus = ctx.i2cPins();
+      model.warning = wired
+        ? undefined
+        : bus
+          ? tr('Wire the display to the I²C pins: SDA → {sda}, SCL → {scl}.', bus)
+          : tr('Wire the display to an Arduino or ATtiny: SDA and SCL go to its I²C pins.');
     },
     dispose() {
       el.show(null);

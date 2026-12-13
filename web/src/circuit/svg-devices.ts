@@ -103,8 +103,16 @@ export class DipElement extends SvgPart {
       const n = i + 1;
       return n <= half ? { name, x: P * n, y: bottom } : { name, x: P * (names.length - n + 1), y: top };
     });
+    const inside = !!p.inside;
     const label = (pin: { name: string; x: number; y: number }) => {
       const text = esc(p.labels?.[pin.name] ?? pin.name);
+      if (inside) {
+        // Along the chip's edge, next to the leg, the right way up
+        const y = pin.y === top ? top + 8.6 : bottom - 5;
+        // Squeezed to fit between the neighbouring legs (they are one pitch apart)
+        const fit = text.length > 2 ? ` textLength="${P - 2.6}" lengthAdjust="spacingAndGlyphs"` : '';
+        return `<text x="${pin.x}" y="${y}" font-size="4" text-anchor="middle" fill="#cfd8dc"${fit}>${text}</text>`;
+      }
       return pin.y === top
         ? `<text x="${pin.x + 1.3}" y="${top - 4}" font-size="4" fill="#455a64" transform="rotate(-90 ${pin.x + 1.3} ${top - 4})">${text}</text>`
         : `<text x="${pin.x + 1.3}" y="${bottom + 4}" font-size="4" fill="#455a64" text-anchor="end" transform="rotate(-90 ${pin.x + 1.3} ${bottom + 4})">${text}</text>`;
@@ -116,8 +124,8 @@ export class DipElement extends SvgPart {
       svg: `${pins.map((pin) => `<rect x="${pin.x - 1.6}" y="${pin.y - 2.6}" width="3.2" height="5.2" fill="#c0c6cc"/>`).join('')}
         <rect x="2" y="${top + 2}" width="${w - 4}" height="${bottom - top - 4}" rx="1.5" fill="#2b2b2b" stroke="#111"/>
         <path d="M2 ${top + P * 1.5 - 3.5} a3.5 3.5 0 0 1 0 7" fill="#1a1a1a"/>
-        <circle cx="7" cy="${bottom - 6}" r="1.4" fill="#555"/>
-        <text x="${w / 2}" y="${(top + bottom) / 2 + 2.6}" font-size="7.5" text-anchor="middle" fill="#e0e0e0" font-family="monospace">${esc(p.label ?? '')}</text>
+        ${inside ? '' : `<circle cx="7" cy="${bottom - 6}" r="1.4" fill="#555"/>`}
+        <text x="${w / 2}" y="${(top + bottom) / 2 + (inside ? 2 : 2.6)}" font-size="${inside ? 5.6 : 7.5}" text-anchor="middle" fill="#e0e0e0" font-family="monospace">${esc(p.label ?? '')}</text>
         ${pins.map(label).join('')}`,
     };
   }

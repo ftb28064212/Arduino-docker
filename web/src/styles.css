@@ -178,7 +178,7 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 .pin-note { min-height: 1.4em; }
 .pin-note.quiet { visibility: hidden; }
 .pin-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
-.pin-table .col-pin { width: 74px; }
+.pin-table .col-pin { width: 86px; }
 .pin-table .col-mode { width: 104px; }
 .pin-table .col-level { width: auto; }
 .pin-table .col-trace { width: 108px; }

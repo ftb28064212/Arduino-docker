@@ -148,4 +148,9 @@ export const referenceFr: Record<string, string> = {
   "The full reference is at {link}.": "La référence complète se trouve sur {link}.",
   "Reference": "Référence",
   "Arduino coding reference (F1 in the code editor looks up the word at the cursor)": "Référence de programmation Arduino (F1 dans l'éditeur de code cherche le mot sous le curseur)",
+  "OLED on ATtiny (Tiny4kOLED)": "OLED sur ATtiny (Tiny4kOLED)",
+  "Sets up a 128×64 SSD1306 OLED. Tiny4kOLED draws straight to the display instead of keeping a screen buffer, so it fits in an ATtiny's 512 bytes of RAM. It creates the oled object itself; the init sequence ending in r shows the picture the right way up.": "Prépare un OLED SSD1306 128×64. Tiny4kOLED dessine directement sur l'écran au lieu de garder une copie en mémoire, ce qui tient dans les 512 octets de RAM d'un ATtiny. Elle crée elle-même l'objet oled ; la séquence d'initialisation qui finit par r affiche l'image à l'endroit.",
+  "Wire SDA to PB0 and SCL to PB2 on the ATtiny85 (PA6 and PA4 on the ATtiny84). It works on the Uno and Nano too.": "Reliez SDA à PB0 et SCL à PB2 sur l'ATtiny85 (PA6 et PA4 sur l'ATtiny84). Elle fonctionne aussi sur l'Uno et le Nano.",
+  "Choose a font (FONT6X8 or FONT8X16), move the cursor (x in pixels, y in pages: rows 8 pixels tall, 0–7) and write. The text appears at once; clearToEOL() blanks the rest of the line.": "Choisissez une police (FONT6X8 ou FONT8X16), placez le curseur (x en pixels, y en pages : des rangées de 8 pixels de haut, 0–7) et écrivez. Le texte s'affiche aussitôt ; clearToEOL() efface la fin de la ligne.",
+  "Draw raw pixels: each byte is a column of 8 pixels in the current page, lowest bit at the top, and the cursor moves one column right.": "Dessinez des pixels bruts : chaque octet est une colonne de 8 pixels de la page courante, bit de poids faible en haut, et le curseur avance d'une colonne vers la droite.",
 };

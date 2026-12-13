@@ -138,8 +138,9 @@ export interface MeterSpec {
 
 const COLORS = ['red', 'green', 'blue', 'yellow', 'orange', 'white', 'purple'];
 
-const dip = (label: string, pins: string[], labels?: Record<string, string>) => (el: any) =>
-  (el.props = { label, pins, labels });
+/** A DIP chip; `inside` prints the (short) pin names on the chip instead of beside its legs. */
+const dip = (label: string, pins: string[], labels?: Record<string, string>, inside = false) => (el: any) =>
+  (el.props = { label, pins, labels, inside });
 
 const ARDUINO_SUPPLIES: [string, number][] = [
   ['5V', 5],
@@ -155,6 +156,7 @@ const UNO: BoardSpec = {
   reset: 'RESET',
   supplies: ARDUINO_SUPPLIES,
   led: { port: 'B', bit: 5 },
+  i2c: { sda: 'A4', scl: 'A5' },
 };
 const NANO: BoardSpec = { ...UNO, fqbn: 'arduino:avr:nano', pins: atmega328Pins(true) };
 const ATTINY85: BoardSpec = {
@@ -164,6 +166,7 @@ const ATTINY85: BoardSpec = {
   gnd: 'GND',
   vcc: 'VCC',
   reset: 'RESET',
+  i2c: { sda: 'PB0', scl: 'PB2' },
 };
 const ATTINY84: BoardSpec = {
   fqbn: 'ATTinyCore:avr:attinyx4:chip=84,clock=8internal,pinmapping=anew',
@@ -172,6 +175,7 @@ const ATTINY84: BoardSpec = {
   gnd: 'GND',
   vcc: 'VCC',
   reset: 'RESET',
+  i2c: { sda: 'PA6', scl: 'PA4' },
 };
 
 export const PARTS: PartDef[] = [
@@ -215,18 +219,18 @@ export const PARTS: PartDef[] = [
     category: 'Boards',
     tag: 'sim-dip',
     description:
-      'Tiny 8-pin microcontroller (8 KB flash, 8 MHz internal clock), programmed like an Arduino. Plug it into a breadboard and power it from VCC and GND with 1.8–5.5 V, for example a coin cell or the power supply. Pins 0–4 are PB0–PB4; analogWrite() works on 0, 1 and 4. Serial sends on PB0 and receives on PB1.',
+      'Tiny 8-pin microcontroller (8 KB flash, 8 MHz internal clock), programmed like an Arduino. Plug it into a breadboard and power it from VCC and GND with 1.8–5.5 V, for example a coin cell or the power supply. Pins 0–4 are PB0–PB4; analogWrite() works on 0, 1 and 4. Serial sends on PB0 and receives on PB1. I²C (for the OLED) is on PB0 (SDA) and PB2 (SCL).',
     defaults: {},
     board: ATTINY85,
-    apply: dip('ATtiny85', ['RESET', 'PB3', 'PB4', 'GND', 'PB0', 'PB1', 'PB2', 'VCC'], { RESET: 'RST' }),
+    apply: dip('ATtiny85', ['RESET', 'PB3', 'PB4', 'GND', 'PB0', 'PB1', 'PB2', 'VCC'], { RESET: 'RST' }, true),
     pinLabels: {
       RESET: '1: Reset (active LOW, internal pull-up) · PB5 · A0',
       PB3: '2: PB3 · pin 3 · A3',
       PB4: '3: PB4 · pin 4 · A2 · PWM',
       GND: '4: GND',
-      PB0: '5: PB0 · pin 0 · PWM · Serial TX',
+      PB0: '5: PB0 · pin 0 · PWM · Serial TX · I²C SDA',
       PB1: '6: PB1 · pin 1 · PWM · Serial RX',
-      PB2: '7: PB2 · pin 2 · A1 · INT0',
+      PB2: '7: PB2 · pin 2 · A1 · INT0 · I²C SCL',
       VCC: '8: Supply (1.8–5.5 V)',
     },
     model: boardModel(ATTINY85),
@@ -237,10 +241,10 @@ export const PARTS: PartDef[] = [
     category: 'Boards',
     tag: 'sim-dip',
     description:
-      '14-pin microcontroller (8 KB flash, 8 MHz internal clock) with 11 I/O pins, programmed like an Arduino. Plug it into a breadboard and power it from VCC and GND with 1.8–5.5 V. Pins 0–7 are PA0–PA7 (all analog inputs), 8–10 are PB2, PB1, PB0; analogWrite() works on 5, 6, 7 and 8. Serial sends on PA1 and receives on PA2.',
+      '14-pin microcontroller (8 KB flash, 8 MHz internal clock) with 11 I/O pins, programmed like an Arduino. Plug it into a breadboard and power it from VCC and GND with 1.8–5.5 V. Pins 0–7 are PA0–PA7 (all analog inputs), 8–10 are PB2, PB1, PB0; analogWrite() works on 5, 6, 7 and 8. Serial sends on PA1 and receives on PA2. I²C (for the OLED) is on PA6 (SDA) and PA4 (SCL).',
     defaults: {},
     board: ATTINY84,
-    apply: dip('ATtiny84', ['VCC', 'PB0', 'PB1', 'RESET', 'PB2', 'PA7', 'PA6', 'PA5', 'PA4', 'PA3', 'PA2', 'PA1', 'PA0', 'GND'], { RESET: 'RST' }),
+    apply: dip('ATtiny84', ['VCC', 'PB0', 'PB1', 'RESET', 'PB2', 'PA7', 'PA6', 'PA5', 'PA4', 'PA3', 'PA2', 'PA1', 'PA0', 'GND'], { RESET: 'RST' }, true),
     pinLabels: {
       VCC: '1: Supply (1.8–5.5 V)',
       PB0: '2: PB0 · pin 10',
@@ -248,9 +252,9 @@ export const PARTS: PartDef[] = [
       RESET: '4: Reset (active LOW, internal pull-up) · PB3',
       PB2: '5: PB2 · pin 8 · PWM · INT0',
       PA7: '6: PA7 · pin 7 · A7 · PWM',
-      PA6: '7: PA6 · pin 6 · A6 · PWM',
+      PA6: '7: PA6 · pin 6 · A6 · PWM · I²C SDA',
       PA5: '8: PA5 · pin 5 · A5 · PWM',
-      PA4: '9: PA4 · pin 4 · A4',
+      PA4: '9: PA4 · pin 4 · A4 · I²C SCL',
       PA3: '10: PA3 · pin 3 · A3',
       PA2: '11: PA2 · pin 2 · A2 · Serial RX',
       PA1: '12: PA1 · pin 1 · A1 · Serial TX',
@@ -816,7 +820,7 @@ const DEVICE_PARTS: PartDef[] = [
     category: 'Displays',
     tag: 'sim-oled',
     description:
-      '0.96" SSD1306 graphic OLED. Wire SDA → A4, SCL → A5, VCC → 5V (or 3.3V) and GND. Use the Adafruit SSD1306 library (address 0x3C) or U8g2.',
+      '0.96" SSD1306 graphic OLED. Wire SDA → A4, SCL → A5, VCC → 5V (or 3.3V) and GND. Use the Adafruit SSD1306 library (address 0x3C) or U8g2. On an ATtiny, wire it to the chip\'s SDA and SCL pins and use Tiny4kOLED.',
     defaults: { color: 'white', address: '0x3C' },
     props: [
       { key: 'color', label: 'Colour', type: 'select', options: options(OLED_COLORS, Object.keys(OLED_COLORS)), live: true },

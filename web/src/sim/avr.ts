@@ -61,6 +61,9 @@ export class AVRRunner {
   readonly twi: McuPeripherals['twi'];
   readonly spi: McuPeripherals['spi'];
   readonly comparator: McuPeripherals['comparator'];
+  readonly usi: McuPeripherals['usi'];
+  /** Pins a digital bus model (pin-level I²C) sets the input level of, not the circuit solver. */
+  readonly busPins = new Set<string>();
 
   constructor(hex: string, mcu: McuId = 'atmega328p') {
     this.spec = MCUS[mcu];
@@ -75,6 +78,7 @@ export class AVRRunner {
     this.twi = p.twi;
     this.spi = p.spi;
     this.comparator = p.comparator;
+    this.usi = p.usi;
     if (this.twi) this.twi.eventHandler = new EmptyTWIBus(this.twi);
   }
 
@@ -89,8 +93,11 @@ export class AVRRunner {
   /** Execute instructions until the cycle counter reaches `until`. */
   run(until: number, afterInstruction: () => void) {
     const { cpu } = this;
+    const words = this.program.length;
     while (cpu.cycles < until) {
       avrInstruction(cpu);
+      // Relative jumps wrap around the end of flash (avr-gcc relies on it on 8 KB chips)
+      if (cpu.pc >>> 0 >= words) cpu.pc = ((cpu.pc % words) + words) % words;
       cpu.tick();
       afterInstruction();
     }
@@ -98,5 +105,6 @@ export class AVRRunner {
 
   reset() {
     this.cpu.reset();
+    this.usi?.reset();
   }
 }
