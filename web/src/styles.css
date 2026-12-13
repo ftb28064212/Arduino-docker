@@ -69,8 +69,7 @@ input, select { font: inherit; border: 1px solid var(--border); border-radius: 6
 .setting:hover { background: #eef6f6; }
 .setting > span { flex: 1; }
 .setting.sub { padding-left: 30px; }
-.setting:has(input:disabled) { opacity: .5; cursor: default; }
-.setting:has(input:disabled):hover { background: none; }
+.setting[hidden] { display: none; }
 .setting small { display: block; color: var(--muted); font-size: 12px; }
 /* A switch drawn on the checkbox itself */
 .setting input[type=checkbox] {
@@ -392,7 +391,6 @@ dialog::backdrop { background: rgba(15,22,28,.45); }
 [data-theme='dark'] .toolbar button.reset:active:not(:disabled) { background: #24587f; border-color: #24587f; }
 [data-theme='dark'] .toolbar button.reset:disabled { background: #2f3a44; border-color: #42515d; color: #9fb0bd; }
 [data-theme='dark'] .setting:hover { background: #3d4a52; }
-[data-theme='dark'] .setting:has(input:disabled):hover { background: none; }
 [data-theme='dark'] .setting input[type=checkbox] { background: #5d6874; }
 [data-theme='dark'] .setting input[type=checkbox]:checked { background: var(--accent); }
 [data-theme='dark'] .project-name { background: transparent; border-color: transparent; color: #fff; }

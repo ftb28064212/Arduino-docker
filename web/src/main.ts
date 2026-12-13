@@ -626,7 +626,7 @@ const AUTO_ROUTE_KEY = 'arduino-sim-lab:auto-route';
 function setAutoRoute(on: boolean) {
   editor.autoRoute = on;
   $<HTMLInputElement>('#set-route').checked = on;
-  $<HTMLInputElement>('#set-apart').disabled = !on; // a part of auto-routing
+  $('#set-apart').closest('label')!.hidden = !on; // a part of auto-routing: shown only with it on
   localStorage.setItem(AUTO_ROUTE_KEY, on ? 'on' : 'off');
 }
 $<HTMLInputElement>('#set-route').onchange = (e) => setAutoRoute((e.target as HTMLInputElement).checked);
