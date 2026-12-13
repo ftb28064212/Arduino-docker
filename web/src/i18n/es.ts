@@ -609,4 +609,12 @@ export const es: Record<string, string> = {
   "Not used": "Sin usar",
   "Show pin activity": "Mostrar actividad de los pines",
   "A window you can move, showing what each Arduino pin is doing": "Una ventana que puedes mover y que muestra lo que hace cada pin del Arduino",
+  "Auto-route wires": "Enrutar cables automáticamente",
+  "Click two pins and the wire finds a clean path around the parts; moving a part re-routes its wires": "Haz clic en dos pines y el cable busca un camino limpio alrededor de las piezas; al mover una pieza se vuelven a trazar sus cables",
+  "Re-route all wires": "Volver a trazar todos los cables",
+  "Tidy every wire in the circuit at once (Undo puts them back)": "Ordena todos los cables del circuito a la vez (Deshacer los devuelve a su sitio)",
+  "Stop the simulation to change the wiring": "Detén la simulación para cambiar el cableado",
+  "There are no wires to re-route": "No hay cables que volver a trazar",
+  "Wires re-routed (Undo puts them back)": "Cables trazados de nuevo (Deshacer los devuelve a su sitio)",
+  "The wires are already routed as cleanly as the router can manage": "Los cables ya están trazados tan limpiamente como el enrutador puede lograr",
 };

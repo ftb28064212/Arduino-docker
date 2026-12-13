@@ -4,6 +4,7 @@ import { findPluggedPins, PLUG_DISTANCE } from './netlist';
 import { PITCH, type BreadboardElement } from './breadboard';
 import type { PartData, PinRef, Point, ProjectData, Rotation, WireData, WorldPin } from '../types';
 import type { Example } from '../examples';
+import { ESCAPE, Router, type Endpoint } from './router';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SNAP_DISTANCE = 8;
@@ -54,6 +55,8 @@ export class CircuitEditor {
   wires: WireData[] = [];
   selection: Selection = null;
   running = false;
+  /** Settings → Auto-route wires: new wires, and wires of moved parts, find their own route. */
+  autoRoute = false;
 
   private world: HTMLDivElement;
   private svg: SVGSVGElement;
@@ -78,6 +81,7 @@ export class CircuitEditor {
   private redoStack: string[] = [];
   private highlightedBoard: BreadboardElement | null = null;
   private occupancyQueued = false;
+  private routePreview: { key: string; pts: Point[] | null } | null = null;
 
   constructor(
     private root: HTMLElement,
@@ -805,9 +809,155 @@ export class CircuitEditor {
     const points = a && b ? this.alignedToEnd(d.points, a, b) : d.points;
     const wire: WireData = { id: `w${i}`, from: d.from, to, points, color: this.defaultWireColor(d.from, to) };
     this.wires.push(wire);
+    if (this.autoRoute) {
+      const router = this.makeRouter();
+      if (this.routeWire(router, wire)) this.improveWires(router, [wire.id, ...this.wiresTouching(wire.id)]);
+    }
     this.drawing = null;
     this.select({ kind: 'wire', id: wire.id });
     this.afterChange();
+  }
+
+  // ---------------------------------------------------------------- auto-routing
+
+  /** A pin as a route end: on a part, the wire leaves straight out of the part's nearest edge. */
+  private endpoint(ref: PinRef): Endpoint | null {
+    const p = this.pinPos(ref);
+    const part = this.getPart(ref.part);
+    if (!p || !part || !this.views.has(part.id)) return null;
+    if (isBreadboard(part)) return { x: p.x, y: p.y, dir: -1 };
+    const r = this.partBounds(part);
+    const gaps = [r.x + r.w - p.x, r.y + r.h - p.y, p.x - r.x, p.y - r.y]; // right, down, left, up
+    let dir = 0;
+    for (let d = 1; d < 4; d++) if (gaps[d] < gaps[dir]) dir = d;
+    const dist = Math.max(gaps[dir] + ESCAPE, 2.4);
+    const esc = { x: p.x + [1, 0, -1, 0][dir] * dist, y: p.y + [0, 1, 0, -1][dir] * dist };
+    return { x: p.x, y: p.y, dir, esc };
+  }
+
+  /** A router for the circuit as it is, with every wire in it. */
+  private makeRouter(extra: PinRef[] = []): Router {
+    const obstacles = this.parts.filter((p) => !isBreadboard(p) && this.views.has(p.id)).map((p) => this.partBounds(p));
+    const coords: Point[] = [];
+    const addEnd = (ref: PinRef) => {
+      const e = this.endpoint(ref);
+      if (e) coords.push(e, ...(e.esc ? [e.esc] : []));
+    };
+    for (const w of this.wires) {
+      coords.push(...(this.wirePoints(w) ?? []));
+      addEnd(w.from);
+      addEnd(w.to);
+    }
+    extra.forEach(addEnd);
+    const router = new Router(obstacles, coords);
+    for (const w of this.wires) router.setWire(w.id, this.wirePoints(w));
+    return router;
+  }
+
+  private findRoute(router: Router, from: PinRef, to: PinRef, self: string | null) {
+    const a = this.endpoint(from), b = this.endpoint(to);
+    if (!a || !b) return null;
+    const friends = this.friendsOf(from, to, self);
+    const pts = router.route(a, b, self, friends);
+    // Pins that face each other in a straight line are best joined directly
+    if (Math.abs(a.x - b.x) < 0.01 || Math.abs(a.y - b.y) < 0.01) {
+      const direct = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
+      if (!pts || router.cost(direct, self, friends) <= router.cost(pts, self, friends)) return direct;
+    }
+    return pts;
+  }
+
+  /** Wires that share a pin with a wire from `from` to `to`: they may run together. */
+  private friendsOf(from: PinRef, to: PinRef, self: string | null) {
+    const same = (p: PinRef, q: PinRef) => p.part === q.part && p.pin === q.pin;
+    return this.wires
+      .filter((w) => w.id !== self && [w.from, w.to].some((p) => same(p, from) || same(p, to)))
+      .map((w) => w.id);
+  }
+
+  private wireCost(router: Router, w: WireData, pts: Point[] | null = this.wirePoints(w)) {
+    return pts ? router.cost(pts, w.id, this.friendsOf(w.from, w.to, w.id)) : 0;
+  }
+
+  /** Give a wire its best route; false if there is none. */
+  private routeWire(router: Router, w: WireData) {
+    const pts = this.findRoute(router, w.from, w.to, w.id);
+    if (!pts) return false;
+    w.points = pts.slice(1, -1).map((p) => [p.x, p.y]);
+    router.setWire(w.id, pts);
+    return true;
+  }
+
+  /** Re-route each of these wires in turn, keeping a new route only when it is better. */
+  private improveWires(router: Router, ids: string[], passes = 2) {
+    for (let pass = 0; pass < passes; pass++) {
+      let better = false;
+      for (const id of ids) {
+        const w = this.wires.find((w) => w.id === id);
+        const cur = w && this.wirePoints(w);
+        if (!w || !cur) continue;
+        const pts = this.findRoute(router, w.from, w.to, id);
+        if (pts && this.wireCost(router, w, pts) < this.wireCost(router, w, cur) - 0.5) {
+          w.points = pts.slice(1, -1).map((p) => [p.x, p.y]);
+          router.setWire(id, pts);
+          better = true;
+        }
+      }
+      if (!better) break;
+    }
+  }
+
+  /** Wires that cross, overlap or touch the given wire (other than at a shared pin). */
+  private wiresTouching(id: string): string[] {
+    const w = this.wires.find((w) => w.id === id);
+    const pts = w && this.wirePoints(w);
+    if (!pts) return [];
+    const ends = [pts[0], pts[pts.length - 1]];
+    const out: string[] = [];
+    for (const o of this.wires) {
+      if (o.id === id) continue;
+      const q = this.wirePoints(o);
+      if (q && polylinesTouch(pts, q, ends)) out.push(o.id);
+    }
+    return out;
+  }
+
+  /** Settings → Re-route all wires. False if the wires could not be improved. */
+  rerouteAll(): boolean {
+    if (this.running || !this.wires.length) return false;
+    const router = this.makeRouter();
+    const total = () => this.wires.reduce((sum, w) => sum + this.wireCost(router, w), 0);
+    const before = total();
+    const saved = JSON.stringify({ parts: this.parts, wires: this.wires });
+    const old = new Map(this.wires.map((w) => [w.id, w.points]));
+    for (const w of this.wires) router.setWire(w.id, null);
+    const dist = (w: WireData) => {
+      const a = this.pinPos(w.from), b = this.pinPos(w.to);
+      return a && b ? Math.abs(a.x - b.x) + Math.abs(a.y - b.y) : 0;
+    };
+    for (const w of [...this.wires].sort((a, b) => dist(a) - dist(b))) {
+      if (!this.routeWire(router, w)) router.setWire(w.id, this.wirePoints(w));
+    }
+    this.improveWires(router, this.wires.map((w) => w.id), 3);
+    if (total() >= before - 1) {
+      for (const w of this.wires) w.points = old.get(w.id)!;
+      return false;
+    }
+    this.undoStack.push(saved);
+    this.redoStack.length = 0;
+    this.afterChange();
+    return true;
+  }
+
+  /** The route a wire being drawn would take to the pin under the mouse. */
+  private previewRoute(from: PinRef, to: { part: string; pin: WorldPin }): Point[] | null {
+    const ref = { part: to.part, pin: to.pin.name };
+    const key = `${from.part}:${from.pin}>${ref.part}:${ref.pin}`;
+    if (this.routePreview?.key !== key) {
+      const same = from.part === ref.part && from.pin === ref.pin;
+      this.routePreview = { key, pts: same ? null : this.findRoute(this.makeRouter([from, ref]), from, ref, null) };
+    }
+    return this.routePreview.pts;
   }
 
   private cancelWire() {
@@ -880,7 +1030,8 @@ export class CircuitEditor {
       if (start) {
         const end = this.hoverPin?.pin;
         const bends = end ? this.alignedToEnd(this.drawing.points, start, end) : this.drawing.points;
-        const pts = [start, ...bends.map(([x, y]) => ({ x, y })), end ?? this.constrained(this.mouse, this.shiftHeld)];
+        let pts = [start, ...bends.map(([x, y]) => ({ x, y })), end ?? this.constrained(this.mouse, this.shiftHeld)];
+        if (this.autoRoute && this.hoverPin) pts = this.previewRoute(this.drawing.from, this.hoverPin) ?? pts;
         const p = document.createElementNS(SVG_NS, 'path');
         p.setAttribute('class', 'wire-draft');
         p.setAttribute('d', this.wirePath(pts));
@@ -1140,12 +1291,14 @@ export class CircuitEditor {
         if (this.drawing) this.finishWire({ part: pin.part, pin: pin.pin.name });
         else {
           this.drawing = { from: { part: pin.part, pin: pin.pin.name }, points: [] };
+          this.routePreview = null;
           this.select(null);
           this.renderOverlay();
         }
         return;
       }
 
+      if (this.drawing && this.autoRoute) return; // the route is worked out when the wire is finished
       if (this.drawing) {
         const p = this.constrained(world, e.shiftKey);
         this.drawing.points.push([p.x, p.y]);
@@ -1261,6 +1414,15 @@ export class CircuitEditor {
           }
         }
         for (const id of d.orig.keys()) this.updateView(this.getPart(id)!);
+        if (this.autoRoute) {
+          const moved = new Set(d.orig.keys());
+          const ids = this.wires.filter((w) => moved.has(w.from.part) !== moved.has(w.to.part)).map((w) => w.id);
+          if (ids.length) {
+            const router = this.makeRouter();
+            for (const id of ids) this.routeWire(router, this.wires.find((w) => w.id === id)!);
+            this.improveWires(router, [...new Set([...ids, ...ids.flatMap((id) => this.wiresTouching(id))])]);
+          }
+        }
         this.afterChange();
         // A breadboard may have snapped on or come off: refresh the inspector (Un-snap button)
         if (isBreadboard(primary)) this.events.select(this.selection);
@@ -1387,3 +1549,36 @@ function distToSegment(p: Point, a: Point, b: Point) {
 }
 
 export { PLUG_DISTANCE };
+
+/** Whether two polylines cross, overlap or touch anywhere but at the points in `except`. */
+function polylinesTouch(a: Point[], b: Point[], except: Point[]) {
+  const near = (p: Point) => except.some((e) => Math.abs(e.x - p.x) < 0.5 && Math.abs(e.y - p.y) < 0.5);
+  for (let i = 0; i + 1 < a.length; i++) {
+    for (let j = 0; j + 1 < b.length; j++) {
+      const p = segmentsMeet(a[i], a[i + 1], b[j], b[j + 1]);
+      if (p && !near(p)) return true;
+    }
+  }
+  return false;
+}
+
+/** A point where segments p1-p2 and q1-q2 meet (any point of an overlap), or null. */
+function segmentsMeet(p1: Point, p2: Point, q1: Point, q2: Point): Point | null {
+  const rx = p2.x - p1.x, ry = p2.y - p1.y, sx = q2.x - q1.x, sy = q2.y - q1.y;
+  const den = rx * sy - ry * sx;
+  const qpx = q1.x - p1.x, qpy = q1.y - p1.y;
+  if (Math.abs(den) < 1e-9) {
+    // Parallel: they meet only if collinear and overlapping
+    if (Math.abs(qpx * ry - qpy * rx) > 1e-6) return null;
+    const len2 = rx * rx + ry * ry;
+    if (!len2) return null;
+    const t0 = (qpx * rx + qpy * ry) / len2, t1 = t0 + (sx * rx + sy * ry) / len2;
+    const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(1, Math.max(t0, t1));
+    if (lo > hi + 1e-9) return null;
+    const t = (lo + hi) / 2;
+    return { x: p1.x + rx * t, y: p1.y + ry * t };
+  }
+  const t = (qpx * sy - qpy * sx) / den, u = (qpx * ry - qpy * rx) / den;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+  return { x: p1.x + rx * t, y: p1.y + ry * t };
+}

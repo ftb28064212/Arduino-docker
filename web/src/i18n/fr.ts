@@ -609,4 +609,12 @@ export const fr: Record<string, string> = {
   "Not used": "Inutilisée",
   "Show pin activity": "Afficher l'activité des broches",
   "A window you can move, showing what each Arduino pin is doing": "Une fenêtre déplaçable qui montre ce que fait chaque broche de l'Arduino",
+  "Auto-route wires": "Routage automatique des fils",
+  "Click two pins and the wire finds a clean path around the parts; moving a part re-routes its wires": "Cliquez sur deux broches et le fil trouve un chemin propre autour des composants ; déplacer un composant refait le tracé de ses fils",
+  "Re-route all wires": "Refaire le tracé de tous les fils",
+  "Tidy every wire in the circuit at once (Undo puts them back)": "Range tous les fils du circuit d'un coup (Annuler les remet en place)",
+  "Stop the simulation to change the wiring": "Arrêtez la simulation pour modifier le câblage",
+  "There are no wires to re-route": "Il n'y a aucun fil à retracer",
+  "Wires re-routed (Undo puts them back)": "Fils retracés (Annuler les remet en place)",
+  "The wires are already routed as cleanly as the router can manage": "Les fils sont déjà tracés aussi proprement que le routeur le permet",
 };

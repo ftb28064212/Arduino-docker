@@ -620,6 +620,22 @@ function showPinMonitor(show: boolean) {
 }
 $<HTMLInputElement>('#set-pins').onchange = (e) => showPinMonitor((e.target as HTMLInputElement).checked);
 showPinMonitor(localStorage.getItem(PIN_MONITOR_KEY) === 'shown');
+
+// Auto-routing of wires
+const AUTO_ROUTE_KEY = 'arduino-sim-lab:auto-route';
+function setAutoRoute(on: boolean) {
+  editor.autoRoute = on;
+  $<HTMLInputElement>('#set-route').checked = on;
+  localStorage.setItem(AUTO_ROUTE_KEY, on ? 'on' : 'off');
+}
+$<HTMLInputElement>('#set-route').onchange = (e) => setAutoRoute((e.target as HTMLInputElement).checked);
+setAutoRoute(localStorage.getItem(AUTO_ROUTE_KEY) === 'on');
+$('#btn-reroute').onclick = () => {
+  if (sim) flash(t('Stop the simulation to change the wiring'));
+  else if (!editor.wires.length) flash(t('There are no wires to re-route'));
+  else if (editor.rerouteAll()) flash(t('Wires re-routed (Undo puts them back)'));
+  else flash(t('The wires are already routed as cleanly as the router can manage'));
+};
 {
   const select = $<HTMLSelectElement>('#set-lang');
   for (const [code, name] of LANGUAGES) select.add(new Option(name, code, false, code === lang));
