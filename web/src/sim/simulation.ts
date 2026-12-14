@@ -160,7 +160,9 @@ export class Simulation {
         this.boardEl = el;
       }
       const groundWarning = lost
-        ? tr('No common ground on {pins}: connect this part’s GND to the GND of the circuit at the other end (for example the Arduino’s GND).', { pins: lost.join(', ') })
+        ? tr('No common ground on {pins}: connect this part’s GND to the GND of the circuit at the other end (for example the Arduino’s GND).', {
+            pins: lost.map((pin) => def.board?.pins.find((p) => p.pin === pin)?.label ?? pin).join(', '),
+          })
         : undefined;
       this.models.push({ id: part.id, model, groundWarning });
     }
@@ -230,7 +232,7 @@ export class Simulation {
       const pins = this.opts.pinsOf(part.id).map((p) => p.name);
       for (const group of def.isolated ?? [pins]) {
         const nets = group
-          .filter((pin) => !def.signals?.includes(pin))
+          .filter((pin) => !isSignal(def, pin))
           .map((pin) => netOf.get(pinKey(part.id, pin)))
           .filter((n): n is number => n !== undefined);
         for (let i = 1; i < nets.length; i++) union(nets[0], nets[i]);
@@ -252,27 +254,49 @@ export class Simulation {
     const typeOf = new Map(this.opts.parts.map((p) => [p.id, p.type]));
     /** The circuit a part's signals are referenced to: its GND's (undefined if GND is unwired). */
     const groundOf = (partId: string) => {
-      const n = net.netOf.get(pinKey(partId, 'GND'));
+      const n = net.netOf.get(pinKey(partId, groundPin(partDef(typeOf.get(partId)!))));
       return n === undefined ? undefined : circuitOf(n);
     };
+    // Circuits with a ground of their own: they hold a power source, or the supply
+    // pins of a board or module. Signal pins don't join circuits, so a passive
+    // network between them (a resistor in a data line, a button from one Arduino
+    // pin to another) has none: it takes the ground of the signals on it.
+    const powered = new Set<number>();
+    const signalsIn = new Map<number, { partId: string; pin: string }[]>();
+    for (const part of this.opts.parts) {
+      const def = partDef(part.type);
+      for (const { name } of this.opts.pinsOf(part.id)) {
+        const n = net.netOf.get(pinKey(part.id, name));
+        if (n === undefined) continue;
+        const c = circuitOf(n);
+        if (isSignal(def, name)) signalsIn.set(c, [...(signalsIn.get(c) ?? []), { partId: part.id, pin: name }]);
+        else if (def.source || def.board || def.signals) powered.add(c);
+      }
+    }
     const cut = new Map<string, string[]>();
     for (const part of this.opts.parts) {
       const def = partDef(part.type);
-      for (const pin of def.signals ?? []) {
+      for (const pin of signalPins(def)) {
         const n = net.netOf.get(pinKey(part.id, pin));
         if (n === undefined) continue;
-        const others = (net.members.get(n) ?? []).filter((k) => {
+        const wired = (net.members.get(n) ?? []).some((k) => {
           const owner = k.slice(0, k.indexOf(':'));
           return owner !== part.id && !containers.has(owner);
         });
-        if (!others.length) continue; // not wired to anything
+        if (!wired) continue;
         const mine = groundOf(part.id);
-        const shared = others.some((k) => {
-          const owner = k.slice(0, k.indexOf(':'));
-          const other = partDef(typeOf.get(owner)!);
-          const ref = other.signals?.includes(k.slice(k.indexOf(':') + 1)) ? groundOf(owner) : circuitOf(n);
-          return ref !== undefined && ref === mine;
-        });
+        if (mine === undefined) {
+          cut.set(part.id, [...(cut.get(part.id) ?? []), pin]);
+          continue;
+        }
+        // Grounds at the other end: the circuit's own, if it has one, and those of the signals on it
+        const c = circuitOf(n);
+        const base = pin.replace(/\.\d+$/, '');
+        const shared =
+          (powered.has(c) && c === mine) ||
+          (signalsIn.get(c) ?? []).some(
+            (sg) => !(sg.partId === part.id && sg.pin.replace(/\.\d+$/, '') === base) && groundOf(sg.partId) === mine,
+          );
         if (!shared) cut.set(part.id, [...(cut.get(part.id) ?? []), pin]);
       }
     }
@@ -457,6 +481,25 @@ export class Simulation {
     this.raf = requestAnimationFrame(this.frame);
   };
 }
+
+/**
+ * Whether a pin is a logic signal: one of the part's declared signals, or any
+ * I/O pin of a board (header duplicates such as A4.2 included). Signals are
+ * read or driven relative to the part's ground and carry no return current.
+ */
+function isSignal(def: ReturnType<typeof partDef>, pin: string) {
+  if (def.signals?.includes(pin)) return true;
+  const base = pin.replace(/\.\d+$/, '');
+  return !!def.board?.pins.some((p) => p.pin === base);
+}
+
+/** The signal pins to check for a common ground, without header duplicates. */
+function signalPins(def: ReturnType<typeof partDef>): string[] {
+  return def.signals ?? def.board?.pins.map((p) => p.pin) ?? [];
+}
+
+/** The pin a part's signals are referenced to. */
+const groundPin = (def: ReturnType<typeof partDef>) => def.board?.gnd ?? 'GND';
 
 /**
  * The Arduino's I²C bus with devices on it. Each byte takes as long as it
