@@ -116,6 +116,12 @@ export interface PartDef {
   source?: boolean;
   /** Pin groups that are electrically isolated from each other inside the part (relays). */
   isolated?: string[][];
+  /**
+   * Logic signal pins (inputs or outputs), read or driven relative to the part's
+   * GND pin. A signal only gets through when that GND shares a circuit with the
+   * other end of the wire: without a common ground there is no return path.
+   */
+  signals?: string[];
   /** What the part's meter window shows (false: no meter, e.g. breadboards). */
   meter?: MeterSpec | false;
 }
@@ -353,6 +359,7 @@ export const PARTS: PartDef[] = [
     props: [{ key: 'horn', label: 'Horn', type: 'select', options: ['single', 'double', 'cross'] }],
     apply: (el, p) => (el.horn = p.horn),
     pinLabels: { GND: 'GND (brown)', 'V+': '+5V (red)', PWM: 'Signal (orange)' },
+    signals: ['PWM'],
     model: servoModel,
   },
   {
@@ -472,6 +479,7 @@ export const PARTS: PartDef[] = [
     description: 'Distance sensor. Pulse TRIG for 10 µs, measure ECHO with pulseIn().',
     defaults: { distance: 100 },
     props: [{ key: 'distance', label: 'Distance', type: 'range', min: 2, max: 400, step: 1, unit: 'cm', live: true }],
+    signals: ['TRIG', 'ECHO'],
     model: ultrasonicModel,
   },
   {
@@ -485,6 +493,7 @@ export const PARTS: PartDef[] = [
       { key: 'delay', label: 'Hold time', type: 'number', min: 0.5, max: 60, step: 0.5, unit: 's', live: true },
       { key: 'trigger', label: 'Simulate motion', type: 'action', live: true },
     ],
+    signals: ['OUT'],
     model: pirModel,
   },
   {
@@ -752,6 +761,7 @@ const ANALOG_PARTS: PartDef[] = [
     props: [{ key: 'trigger', label: 'Trigger', type: 'select', options: [['high', 'Active HIGH'], ['low', 'Active LOW']] }],
     apply: setProps,
     pinLabels: { VCC: '+5V', GND: 'GND', IN: 'Control input', COM: 'Common', NO: 'Normally open', NC: 'Normally closed' },
+    signals: ['IN'],
     model: relayModuleModel,
     isolated: [['VCC', 'GND', 'IN'], ['COM', 'NO', 'NC']],
   },
@@ -828,6 +838,7 @@ const DEVICE_PARTS: PartDef[] = [
     ],
     apply: setProps,
     pinLabels: { GND: 'GND', VCC: '+5V or 3.3V', SCL: 'I²C clock (A5)', SDA: 'I²C data (A4)' },
+    signals: ['SDA', 'SCL'],
     model: ssd1306Model,
   },
   {
@@ -877,6 +888,7 @@ const DEVICE_PARTS: PartDef[] = [
       '38 kHz infrared receiver (like the VS1838B). DAT idles HIGH and goes LOW while IR light arrives; decode it with the IRremote library.',
     defaults: {},
     pinLabels: { GND: 'GND', VCC: '+5V', DAT: 'Data out (active LOW)' },
+    signals: ['DAT'],
     model: irReceiverModel,
   },
   {
@@ -907,6 +919,7 @@ const DEVICE_PARTS: PartDef[] = [
       RST: 'Reset (active LOW)',
       '3.3V': '+3.3V supply',
     },
+    signals: ['SDA', 'SCK', 'MOSI', 'MISO', 'IRQ', 'RST'],
     model: mfrc522Model,
   },
   {
@@ -920,6 +933,7 @@ const DEVICE_PARTS: PartDef[] = [
     props: [{ key: 'count', label: 'LEDs', type: 'number', min: 1, max: 144, step: 1, presets: [1, 8, 16, 30, 60] }],
     apply: (el, p) => (el.props = { count: Math.max(1, Math.min(144, Math.round(Number(p.count) || 8))) }),
     pinLabels: { GND: 'GND', DIN: 'Data in', '5V': '+5V' },
+    signals: ['DIN'],
     model: ws2812Model,
   },
   {
@@ -983,6 +997,7 @@ const DEVICE_PARTS: PartDef[] = [
       '1B': 'Coil A −',
       VDD: 'Logic supply (3–5.5 V)',
     },
+    signals: ['EN', 'MS1', 'MS2', 'MS3', 'RESET', 'SLEEP', 'STEP', 'DIR'],
     model: a4988Model,
   },
   {
@@ -1033,6 +1048,7 @@ const DEVICE_PARTS: PartDef[] = [
       DS: '14: Serial data in',
       VCC: '16: Supply (2–6 V)',
     },
+    signals: ['DS', 'SH_CP', 'ST_CP', 'OE', 'MR', 'Q7S'],
     model: hc595Model,
   },
   {
@@ -1058,6 +1074,7 @@ const DEVICE_PARTS: PartDef[] = [
       BO: '7: Backward output (to motor)',
       'BO.2': '8: Backward output (to motor)',
     },
+    signals: ['FI', 'BI'],
     model: ta6586Model,
   },
 ];

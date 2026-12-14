@@ -39,7 +39,7 @@ export class Simulation {
   /** Part id of the simulated Arduino board, or null. */
   readonly boardId: string | null;
   private solver = new Solver();
-  private models: { id: string; model: SimModel; warning?: string }[] = [];
+  private models: { id: string; model: SimModel; warning?: string; groundWarning?: string }[] = [];
   private boardModel: (SimModel & { halted?: boolean }) | null = null;
   private nodeOfNet = new Map<number, number>();
   private netOf = new Map<string, number>();
@@ -102,6 +102,8 @@ export class Simulation {
       this.audioCtx = null;
     }
 
+    const circuitOf = this.circuits(net.netOf);
+    const cut = this.signalsWithoutGround(net, circuitOf, containers);
     let board: SimModel | null = null;
     const spiDevices: SpiDevice[] = [];
     const i2cDevices: I2cDevice[] = [];
@@ -113,8 +115,10 @@ export class Simulation {
       const def = partDef(part.type);
       if (def.board && part !== boards[0]) continue;
       const el = opts.elementOf(part.id);
+      const lost = cut.get(part.id);
       const ctx: SimContext = {
-        node: (pin) => nodeFor(pinKey(part.id, pin)),
+        // A signal with no common ground reads as an unconnected pin
+        node: (pin) => (lost?.includes(pin) ? nodeFor(pinKey(part.id, `${pin}#nc`)) : nodeFor(pinKey(part.id, pin))),
         connected: (pin) => this.isConnected(part.id, pin),
         time: () => this.avr.cpu.cycles / this.clockHz,
         schedule: (seconds, fn) => {
@@ -128,7 +132,7 @@ export class Simulation {
         log: opts.log,
         spi: (device) => {
           const b = boards[0];
-          if (!b) return false;
+          if (!b || [device.pins.sck, device.pins.mosi, device.pins.miso].some((p) => lost?.includes(p))) return false;
           const wired =
             sameNet(pinKey(part.id, device.pins.sck), pinKey(b.id, '13')) &&
             sameNet(pinKey(part.id, device.pins.mosi), pinKey(b.id, '11')) &&
@@ -139,7 +143,7 @@ export class Simulation {
         i2c: (device) => {
           const b = boards[0];
           const pins = b && partDef(b.type).board!.i2c;
-          if (!pins) return false;
+          if (!pins || [device.pins.sda, device.pins.scl].some((p) => lost?.includes(p))) return false;
           const wired =
             sameNet(pinKey(part.id, device.pins.sda), pinKey(b.id, pins.sda)) &&
             sameNet(pinKey(part.id, device.pins.scl), pinKey(b.id, pins.scl));
@@ -155,7 +159,10 @@ export class Simulation {
         board = model;
         this.boardEl = el;
       }
-      this.models.push({ id: part.id, model });
+      const groundWarning = lost
+        ? tr('No common ground on {pins}: connect this part’s GND to the GND of the circuit at the other end (for example the Arduino’s GND).', { pins: lost.join(', ') })
+        : undefined;
+      this.models.push({ id: part.id, model, groundWarning });
     }
     this.boardModel = board;
     if (spiDevices.length) {
@@ -174,7 +181,7 @@ export class Simulation {
       const pins = partDef(boards[0].type).board!.i2c!;
       this.avr.busPins.add(pins.sda).add(pins.scl);
     }
-    this.addReferences(net.netOf, board ? boards[0] : null, sources);
+    this.addReferences(net.netOf, circuitOf, board ? boards[0] : null, sources);
     this.solver.setNodeCount(nodeOfNet.size);
     if (this.models.some((m) => m.model.transient)) {
       this.stepCycles = Math.round(TIME_STEP * this.clockHz);
@@ -202,11 +209,12 @@ export class Simulation {
   }
 
   /**
-   * Every electrically separate circuit (e.g. the load side of a relay powered
-   * by its own supply) gets a 0 V reference: the Arduino's GND, or else the
-   * negative terminal of its first battery / power supply.
+   * Which circuit each net belongs to: nets joined through a part (a resistor,
+   * a module's supply pins, the Arduino) share one. Relay contacts and other
+   * isolated pin groups don't join, and neither do logic signal pins, which
+   * carry no return current: a signal needs a common ground as well.
    */
-  private addReferences(netOf: Map<string, number>, board: PartData | null, sources: PartData[]) {
+  private circuits(netOf: Map<string, number>): (netId: number) => number {
     const parent = new Map<number, number>();
     const find = (n: number): number => {
       while (parent.has(n) && parent.get(n) !== n) n = parent.get(n)!;
@@ -221,20 +229,72 @@ export class Simulation {
       const def = partDef(part.type);
       const pins = this.opts.pinsOf(part.id).map((p) => p.name);
       for (const group of def.isolated ?? [pins]) {
-        const nets = group.map((pin) => netOf.get(pinKey(part.id, pin))).filter((n): n is number => n !== undefined);
+        const nets = group
+          .filter((pin) => !def.signals?.includes(pin))
+          .map((pin) => netOf.get(pinKey(part.id, pin)))
+          .filter((n): n is number => n !== undefined);
         for (let i = 1; i < nets.length; i++) union(nets[0], nets[i]);
       }
     }
+    return find;
+  }
+
+  /**
+   * Signal pins whose part has no ground in common with anything at the other
+   * end of the wire, by part id. A signal passes when some other part on its
+   * net is referenced to the same circuit as this part's GND.
+   */
+  private signalsWithoutGround(
+    net: { netOf: Map<string, number>; members: Map<number, string[]> },
+    circuitOf: (netId: number) => number,
+    containers: Set<string>,
+  ) {
+    const typeOf = new Map(this.opts.parts.map((p) => [p.id, p.type]));
+    /** The circuit a part's signals are referenced to: its GND's (undefined if GND is unwired). */
+    const groundOf = (partId: string) => {
+      const n = net.netOf.get(pinKey(partId, 'GND'));
+      return n === undefined ? undefined : circuitOf(n);
+    };
+    const cut = new Map<string, string[]>();
+    for (const part of this.opts.parts) {
+      const def = partDef(part.type);
+      for (const pin of def.signals ?? []) {
+        const n = net.netOf.get(pinKey(part.id, pin));
+        if (n === undefined) continue;
+        const others = (net.members.get(n) ?? []).filter((k) => {
+          const owner = k.slice(0, k.indexOf(':'));
+          return owner !== part.id && !containers.has(owner);
+        });
+        if (!others.length) continue; // not wired to anything
+        const mine = groundOf(part.id);
+        const shared = others.some((k) => {
+          const owner = k.slice(0, k.indexOf(':'));
+          const other = partDef(typeOf.get(owner)!);
+          const ref = other.signals?.includes(k.slice(k.indexOf(':') + 1)) ? groundOf(owner) : circuitOf(n);
+          return ref !== undefined && ref === mine;
+        });
+        if (!shared) cut.set(part.id, [...(cut.get(part.id) ?? []), pin]);
+      }
+    }
+    return cut;
+  }
+
+  /**
+   * Every electrically separate circuit (e.g. the load side of a relay powered
+   * by its own supply) gets a 0 V reference: the Arduino's GND, or else the
+   * negative terminal of its first battery / power supply.
+   */
+  private addReferences(netOf: Map<string, number>, circuitOf: (netId: number) => number, board: PartData | null, sources: PartData[]) {
     const referenced = new Set<number>();
     if (board) {
-      const gnd = netOf.get(pinKey(board.id, 'GND.1'));
-      if (gnd !== undefined) referenced.add(find(gnd));
+      const gnd = netOf.get(pinKey(board.id, partDef(board.type).board!.gnd));
+      if (gnd !== undefined) referenced.add(circuitOf(gnd));
     }
     for (const src of sources) {
       const key = pinKey(src.id, '-');
       const netId = netOf.get(key);
-      if (netId === undefined || referenced.has(find(netId))) continue;
-      referenced.add(find(netId));
+      if (netId === undefined || referenced.has(circuitOf(netId))) continue;
+      referenced.add(circuitOf(netId));
       const node = this.nodeOfNet.get(netId);
       if (node !== undefined) this.models.push({ id: '', model: referenceModel(node) });
     }
@@ -382,8 +442,9 @@ export class Simulation {
     const t = cpu.cycles / this.clockHz;
     for (const entry of this.models) {
       entry.model.frame?.(t);
-      if (entry.model.warning !== entry.warning) {
-        entry.warning = entry.model.warning;
+      const warning = entry.groundWarning ?? entry.model.warning;
+      if (warning !== entry.warning) {
+        entry.warning = warning;
         this.opts.onWarning(entry.id, entry.warning);
       }
     }

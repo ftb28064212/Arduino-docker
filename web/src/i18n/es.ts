@@ -657,4 +657,5 @@ export const es: Record<string, string> = {
   "Wire the display to an Arduino or ATtiny: SDA and SCL go to its I²C pins.": "Conecta la pantalla a un Arduino o ATtiny: SDA y SCL van a sus pines I²C.",
   "ATtiny85 OLED display": "Pantalla OLED con ATtiny85",
   "An ATtiny85 drives a 128×64 OLED over I²C with the Tiny4kOLED library: text, its uptime and a bouncing block.": "Un ATtiny85 controla una OLED de 128×64 por I²C con la biblioteca Tiny4kOLED: texto, su tiempo encendido y un bloque que rebota.",
+  "No common ground on {pins}: connect this part’s GND to the GND of the circuit at the other end (for example the Arduino’s GND).": "Sin tierra común en {pins}: conecta el GND de esta pieza al GND del circuito del otro extremo (por ejemplo, el GND del Arduino).",
 };

@@ -402,9 +402,14 @@ export const ne555Model: ModelFactory = (_el, _part, ctx) => {
 
 // ------------------------------------------------------------------ WS2812 strip
 
+/** WS2812 supply current at 5 V: about 1 mA per LED idle, plus 20 mA per colour channel at full brightness. */
+const WS2812_IDLE = 0.001;
+const WS2812_CHANNEL = 0.02;
+
 export const ws2812Model: ModelFactory = (el, part, ctx) => {
   const gnd = ctx.node('GND');
-  const rails = new Rails(ctx.node('5V'), gnd, 3.5);
+  const vdd = ctx.node('5V');
+  const rails = new Rails(vdd, gnd, 3.5);
   const din = ctx.node('DIN');
   const count = Math.max(1, Math.min(144, Math.round(Number(part.props.count) || 8)));
   let colors: [number, number, number][] = Array.from({ length: count }, () => [0, 0, 0] as [number, number, number]);
@@ -414,6 +419,13 @@ export const ws2812Model: ModelFactory = (el, part, ctx) => {
   let lastFall = -1;
   let edges = 0;
   let changed = true;
+  /** The strip's load on its supply, as a conductance drawing the right current at 5 V. */
+  const load = () => {
+    let amps = count * WS2812_IDLE;
+    for (const [r, g, b] of colors) amps += ((r + g + b) / 255) * WS2812_CHANNEL;
+    return amps / 5;
+  };
+  let g = load();
   const latch = () => {
     if (!bits.length) return;
     const byte = (i: number) => {
@@ -428,8 +440,13 @@ export const ws2812Model: ModelFactory = (el, part, ctx) => {
     colors = next;
     bits.length = 0;
     changed = true;
+    g = load();
+    ctx.markDirty();
   };
   return {
+    stamp(s) {
+      s.conductance(vdd, gnd, g);
+    },
     check: (v) => rails.check(v),
     update(v, t) {
       if (!rails.on) return;
