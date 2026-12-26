@@ -50,6 +50,20 @@ export interface EditorEvents {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/**
+ * Whether a pointer press landed on one of a part's own controls: a key, a button
+ * or a knob of a Wokwi element (focusable, or a real button), or a custom control
+ * that took the press itself (preventDefault).
+ */
+function onControl(e: PointerEvent, partEl: Element): boolean {
+  if (e.defaultPrevented) return true;
+  for (const node of e.composedPath()) {
+    if (node === partEl) break;
+    if (node instanceof Element && node.matches('button, input, select, [tabindex]')) return true;
+  }
+  return false;
+}
+
 export class CircuitEditor {
   parts: PartData[] = [];
   wires: WireData[] = [];
@@ -80,6 +94,8 @@ export class CircuitEditor {
   private drag: DragState | null = null;
   private drawing: { from: PinRef; points: [number, number][] } | null = null;
   private mouse: Point = { x: 0, y: 0 };
+  /** Where a press on a part began while simulating, to select it on the click */
+  private runningPress: { id: string; x: number; y: number } | null = null;
   private shiftHeld = false;
   private hoverPin: { part: string; pin: WorldPin } | null = null;
   private undoStack: string[] = [];
@@ -1339,6 +1355,17 @@ export class CircuitEditor {
       if (this.drawing) this.cancelWire();
     });
 
+    root.addEventListener('click', (e) => {
+      const press = this.runningPress;
+      this.runningPress = null;
+      if (!this.running || !press) return;
+      const partEl = (e.target as Element).closest('.part') as HTMLElement | null;
+      // A drag (turning a knob, sliding a slider) doesn't select the part
+      if (partEl?.dataset.id === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) {
+        this.select({ kind: 'part', id: press.id });
+      }
+    });
+
     root.addEventListener('pointerdown', (e) => {
       if (e.button === 2) return;
       const target = e.target as Element;
@@ -1353,9 +1380,12 @@ export class CircuitEditor {
       }
 
       if (this.running) {
-        // Let the part's own element handle the pointer (buttons, knobs...)
-        if (partEl) this.select({ kind: 'part', id: partEl.dataset.id! });
-        else if (!wireEl) this.startPan(e);
+        // Let the part's own element handle the pointer (buttons, keys, knobs...).
+        // Elsewhere on the part, it is selected on the click, once released: the
+        // inspector it opens can cover the part, and the part must see the release.
+        // A press on one of its controls (a key, a button, a knob) doesn't select it at all.
+        this.runningPress = partEl && !onControl(e, partEl) ? { id: partEl.dataset.id!, x: e.clientX, y: e.clientY } : null;
+        if (!partEl && !wireEl) this.startPan(e);
         return;
       }
 
