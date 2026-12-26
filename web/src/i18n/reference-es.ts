@@ -136,6 +136,8 @@ export const referenceEs: Record<string, string> = {
   "Asks a device for some bytes, then read them one at a time.": "Pide unos bytes a un dispositivo; después se leen uno a uno.",
   "Arduino reference": "Referencia de Arduino",
   "Search the reference…": "Buscar en la referencia…",
+  "Open in a separate window": "Abrir en una ventana aparte",
+  "Put back in the simulator window": "Devolver a la ventana del simulador",
   "All topics": "Todos los temas",
   "Libraries|reference": "Bibliotecas",
   "Parameters": "Parámetros",

@@ -640,8 +640,8 @@ const reference = new ReferenceWindow(() => showReference(false), (snippet) => {
   if ($('#code-panel').classList.contains('collapsed')) showCodePanel(true);
   code.insert(snippet);
 });
-function showReference(show: boolean) {
-  reference.show(show);
+function showReference(show: boolean, byUser = true) {
+  reference.show(show, byUser);
   $('#btn-reference').classList.toggle('active', show);
   $('#btn-reference').setAttribute('aria-pressed', String(show));
   localStorage.setItem(REFERENCE_KEY, show ? 'shown' : 'hidden');
@@ -651,7 +651,7 @@ code.onHelp = (word) => {
   reference.lookUp(word);
   showReference(true);
 };
-showReference(localStorage.getItem(REFERENCE_KEY) === 'shown');
+showReference(localStorage.getItem(REFERENCE_KEY) === 'shown', false);
 
 // Auto-routing of wires
 const AUTO_ROUTE_KEY = 'arduino-sim-lab:auto-route';

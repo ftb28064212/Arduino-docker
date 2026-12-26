@@ -136,6 +136,8 @@ export const referenceFr: Record<string, string> = {
   "Asks a device for some bytes, then read them one at a time.": "Demande des octets à un appareil, puis on les lit un par un.",
   "Arduino reference": "Référence Arduino",
   "Search the reference…": "Rechercher dans la référence…",
+  "Open in a separate window": "Ouvrir dans une fenêtre séparée",
+  "Put back in the simulator window": "Remettre dans la fenêtre du simulateur",
   "All topics": "Tous les sujets",
   "Libraries|reference": "Bibliothèques",
   "Parameters": "Paramètres",
