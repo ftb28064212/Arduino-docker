@@ -7,6 +7,10 @@ const POSITION_KEY = 'arduino-sim-lab:reference-position';
 const POPUP_KEY = 'arduino-sim-lab:reference-popup';
 /** Size and place of that window on the screen */
 const POPUP_BOUNDS_KEY = 'arduino-sim-lab:reference-popup-bounds';
+/** A matching pair: the same arrow into a corner, up and out of the page or down and back into it */
+const icon = (path: string) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${path}" /></svg>`;
+const POP_OUT_ICON = icon('M2.5 13.5 10 6M5 5.5h5.5V11M5 2.5h8.5V11');
+const POP_IN_ICON = icon('M2.5 2.5 10 10M5 10.5h5.5V5M5 13.5h8.5V5');
 const ONLINE = 'https://docs.arduino.cc/language-reference/';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -209,8 +213,10 @@ export class ReferenceWindow {
   }
 
   private updatePopButton() {
-    this.popButton.textContent = this.popup ? '⇲' : '⧉';
-    this.popButton.title = this.popup ? t('Put back in the simulator window') : t('Open in a separate window');
+    const label = this.popup ? t('Put back in the simulator window') : t('Open in a separate window');
+    this.popButton.innerHTML = this.popup ? POP_IN_ICON : POP_OUT_ICON;
+    this.popButton.title = label;
+    this.popButton.setAttribute('aria-label', label);
   }
 
   /** Open the window at the entry for a word from the sketch (or search for it). */
