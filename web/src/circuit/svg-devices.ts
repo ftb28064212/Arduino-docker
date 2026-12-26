@@ -111,11 +111,11 @@ export class DipElement extends SvgPart {
         const y = pin.y === top ? top + 8.6 : bottom - 5;
         // Squeezed to fit between the neighbouring legs (they are one pitch apart)
         const fit = text.length > 2 ? ` textLength="${P - 2.6}" lengthAdjust="spacingAndGlyphs"` : '';
-        return `<text x="${pin.x}" y="${y}" font-size="4" text-anchor="middle" fill="#cfd8dc"${fit}>${text}</text>`;
+        return `<text x="${pin.x}" y="${y}" font-size="5" text-anchor="middle" fill="#cfd8dc"${fit}>${text}</text>`;
       }
       return pin.y === top
-        ? `<text x="${pin.x + 1.3}" y="${top - 4}" font-size="4" fill="#455a64" transform="rotate(-90 ${pin.x + 1.3} ${top - 4})">${text}</text>`
-        : `<text x="${pin.x + 1.3}" y="${bottom + 4}" font-size="4" fill="#455a64" text-anchor="end" transform="rotate(-90 ${pin.x + 1.3} ${bottom + 4})">${text}</text>`;
+        ? `<text x="${pin.x + 1.3}" y="${top - 4}" font-size="5.5" fill="#455a64" transform="rotate(-90 ${pin.x + 1.3} ${top - 4})">${text}</text>`
+        : `<text x="${pin.x + 1.3}" y="${bottom + 4}" font-size="5.5" fill="#455a64" text-anchor="end" transform="rotate(-90 ${pin.x + 1.3} ${bottom + 4})">${text}</text>`;
     };
     return {
       w,
@@ -162,7 +162,7 @@ export class A4988Element extends SvgPart {
           .map((pin) => {
             const x = pin.x + 1.2;
             const y = pin.y === top ? top + 4 : bottom - 4;
-            return `<text x="${x}" y="${y}" font-size="3.4" text-anchor="${pin.y === top ? 'end' : 'start'}" fill="#fff" transform="rotate(-90 ${x} ${y})">${short(pin.name)}</text>`;
+            return `<text x="${x}" y="${y}" font-size="5" text-anchor="${pin.y === top ? 'end' : 'start'}" fill="#fff" transform="rotate(-90 ${x} ${y})">${short(pin.name)}</text>`;
           })
           .join('')}
         <rect x="${w / 2 - 14}" y="${top + 15}" width="28" height="${bottom - top - 30}" rx="1" fill="#222"/>
@@ -209,7 +209,7 @@ export class Ws2812StripElement extends SvgPart {
       pins: names.map((name, i) => ({ name, x: 4, y: ys[i] })),
       svg: `<rect x="8" y="3" width="${w - 9}" height="${h - 6}" rx="2" fill="#1c1c1c"/>
         ${ys.map((y) => `<rect x="1" y="${y - 2}" width="10" height="4" fill="#c0c6cc"/>`).join('')}
-        ${names.map((n, i) => `<text x="12" y="${ys[i] + 1.6}" font-size="4.2" fill="#ccc">${n}</text>`).join('')}
+        ${names.map((n, i) => `<text x="12" y="${ys[i] + 1.6}" font-size="5.4" fill="#ccc">${n}</text>`).join('')}
         ${leds}`,
     };
   }
@@ -248,10 +248,10 @@ export class Mfrc522Element extends SvgPart {
         <rect x="14" y="13" width="${w - 28}" height="52" rx="5" fill="none" stroke="#9cc3f5" stroke-width="2"/>
         <rect x="19" y="18" width="${w - 38}" height="42" rx="4" fill="none" stroke="#9cc3f5" stroke-width="2"/>
         <rect x="${w / 2 - 10}" y="76" width="20" height="16" rx="1" fill="#222"/>
-        <text x="${w / 2}" y="86" font-size="4" text-anchor="middle" fill="#bbb">RC522</text>
+        <text x="${w / 2}" y="86" font-size="5" text-anchor="middle" fill="#bbb">RC522</text>
         <circle class="led" cx="${w - 12}" cy="84" r="2.4" fill="#5a1a1a"/>
         ${names.map((n, i) => `<circle cx="${P * (i + 1)}" cy="${pinY}" r="2.6" fill="#d4af37" stroke="#8a6d1d" stroke-width="0.6"/>
-          <text x="${P * (i + 1) + 1.4}" y="${pinY - 5}" font-size="3.8" fill="#fff" transform="rotate(-90 ${P * (i + 1) + 1.4} ${pinY - 5})">${n}</text>`).join('')}
+          <text x="${P * (i + 1) + 1.4}" y="${pinY - 5}" font-size="5.2" fill="#fff" transform="rotate(-90 ${P * (i + 1) + 1.4} ${pinY - 5})">${n}</text>`).join('')}
         ${tag}`,
     };
   }
@@ -412,7 +412,7 @@ export class OledElement extends SvgPart {
       svg: `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="5" fill="#1d4f91" stroke="#123a6c"/>
         ${hole(8, 8)}${hole(w - 8, 8)}${hole(8, h - 8)}${hole(w - 8, h - 8)}
         ${names.map((n, i) => `<circle cx="${P * (i + 6)}" cy="7" r="3" fill="#d4af37" stroke="#8a6d1d" stroke-width="0.6"/>
-          <text x="${P * (i + 6) + 1.6}" y="23" font-size="4.6" fill="#fff" transform="rotate(-90 ${P * (i + 6) + 1.6} 23)">${n}</text>`).join('')}
+          <text x="${P * (i + 6) + 1.6}" y="23" font-size="5.4" fill="#fff" transform="rotate(-90 ${P * (i + 6) + 1.6} 23)">${n}</text>`).join('')}
         <rect x="${sx - 5}" y="${sy - 11}" width="${128 + 10}" height="${64 + 22}" rx="2" fill="#111417" stroke="#2b3036"/>
         <rect x="${sx - 1}" y="${sy - 1}" width="130" height="66" fill="#080a0e"/>
         <rect x="${w / 2 - 14}" y="${sy + 75}" width="28" height="6" fill="#c7a062" opacity="0.9"/>`,

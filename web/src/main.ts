@@ -240,7 +240,7 @@ async function startSimulation() {
       log: (msg) => log(msg),
     });
     const running = sim;
-    editor.voltageProbe = (part, pin) => running.voltageOf(part, pin);
+    editor.voltageProbe = (part, pin) => running.measure(part, pin);
     editor.setRunning(true);
     sim.start();
     pinMonitor.attach(sim);

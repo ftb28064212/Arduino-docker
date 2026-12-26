@@ -295,7 +295,7 @@ export class RelayModuleElement extends SvgPart {
   }
 }
 
-/** Solid-state relay: DC control input (IN+ / IN-) and a load switch (L1 / L2). */
+/** Solid-state relay: control input (IN+ / IN-) and a load switch (L1 / L2), for DC or AC loads. */
 export class SolidStateRelayElement extends SvgPart {
   private led: SVGElement | null = null;
   protected afterRender() {
@@ -304,9 +304,11 @@ export class SolidStateRelayElement extends SvgPart {
   set active(on: boolean) {
     this.led?.setAttribute('fill', on ? '#ff3b30' : '#4a1515');
   }
-  protected draw(): Drawing {
+  protected draw(p: Record<string, any>): Drawing {
     const w = 82;
     const h = 60;
+    const input = p.control === 'ac' ? '80-250VAC' : '3-32VDC';
+    const label = (n: string) => (p.control === 'ac' && n.startsWith('IN') ? 'IN ~' : n);
     const xs = [11.8, 31, 50.2, 69.4];
     const names = ['IN+', 'IN-', 'L1', 'L2'];
     return {
@@ -315,9 +317,9 @@ export class SolidStateRelayElement extends SvgPart {
       pins: names.map((name, i) => ({ name, x: xs[i], y: 5 })),
       svg: `<rect x="1" y="9" width="${w - 2}" height="${h - 10}" rx="3" fill="#222" stroke="#000"/>
         ${xs.map((x) => `<rect x="${x - 6}" y="1" width="12" height="11" rx="1.5" fill="#c7cbd0" stroke="#777"/><circle cx="${x}" cy="5" r="2.4" fill="#888"/>`).join('')}
-        ${names.map((n, i) => `<text x="${xs[i]}" y="21" font-size="5.5" text-anchor="middle" fill="${i === 0 ? '#ff8a80' : i === 1 ? '#9ecbff' : '#ddd'}">${n}</text>`).join('')}
-        <text x="${w / 2}" y="36" font-size="7" text-anchor="middle" fill="#eee" font-weight="bold">SSR-DD</text>
-        <text x="${w / 2}" y="45" font-size="4.6" text-anchor="middle" fill="#aaa">IN 3-32VDC · LOAD DC</text>
+        ${names.map((n, i) => `<text x="${xs[i]}" y="21" font-size="5.5" text-anchor="middle" fill="${i === 0 ? '#ff8a80' : i === 1 ? '#9ecbff' : '#ddd'}">${label(n)}</text>`).join('')}
+        <text x="${w / 2}" y="36" font-size="7" text-anchor="middle" fill="#eee" font-weight="bold">${p.load === 'ac' ? (p.control === 'ac' ? 'SSR-AA' : 'SSR-DA') : 'SSR-DD'}</text>
+        <text x="${w / 2}" y="45" font-size="4.2" text-anchor="middle" fill="#aaa">IN ${input} · ${p.load === 'ac' ? '24-280VAC' : 'LOAD DC'}</text>
         <circle class="led" cx="${w - 9}" cy="${h - 8}" r="2.4" fill="#4a1515"/>`,
     };
   }

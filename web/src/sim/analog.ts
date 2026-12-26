@@ -499,6 +499,7 @@ export const relayModuleModel: ModelFactory = (el, part, ctx) => {
   const no = ctx.node('NO');
   const nc = ctx.node('NC');
   const activeLow = part.props.trigger === 'low';
+  let peak = 0; // contact current since the last frame
   let coil = false;
   let contacts = false;
   let pending = false;
@@ -526,8 +527,14 @@ export const relayModuleModel: ModelFactory = (el, part, ctx) => {
       }
       return true;
     },
+    update(v) {
+      peak = Math.max(peak, Math.abs(v[com] - v[contacts ? no : nc]) * G_CLOSED);
+    },
     frame() {
       el.active = contacts;
+      // Rated 10 A (RMS): the crest of a 10 A sine is 14.1 A
+      model.warning = peak > 14.5 ? tr('{i} through the relay contacts (max {max}).', { i: amps(peak), max: '10 A' }) : undefined;
+      peak = 0;
     },
     dispose() {
       el.active = false;
@@ -545,7 +552,10 @@ export const ssrModel: ModelFactory = (el, _part, ctx) => {
   const l2 = ctx.node('L2');
   const input = new PwlDiode(ctx.node('IN+'), ctx.node('IN-'), 1.2, 1000);
   let on = false;
-  return {
+  // When the load side was last seen positive and negative: both means AC
+  let seenPos = -1;
+  let seenNeg = -1;
+  const model: SimModel = {
     stamp(s) {
       input.stamp(s);
       if (on) s.conductance(l1, l2, 1 / 0.05);
@@ -560,13 +570,21 @@ export const ssrModel: ModelFactory = (el, _part, ctx) => {
       }
       return changed;
     },
-    frame() {
+    update(v, t) {
+      const across = v[l1] - v[l2];
+      if (across > 5) seenPos = t;
+      else if (across < -5) seenNeg = t;
+    },
+    frame(t) {
       el.active = on;
+      if (seenPos >= 0 && seenNeg >= 0 && Math.abs(seenPos - seenNeg) < 0.05 && t - seenPos < 0.1)
+        model.warning = tr("This solid-state relay is for DC loads: a real one can't block AC. Use the AC solid-state relay.");
     },
     dispose() {
       el.active = false;
     },
   };
+  return model;
 };
 
 /** Tie a node weakly to 0 V (used as the reference when no Arduino is present). */

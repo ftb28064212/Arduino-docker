@@ -3,7 +3,7 @@ import { createPartElement, PARTS, type PartDef } from '../circuit/parts';
 
 const PREVIEW_W = 84;
 const PREVIEW_H = 52;
-const CATEGORIES: PartDef['category'][] = ['Boards', 'Breadboards', 'Passive', 'Power', 'Tools', 'Input', 'Output', 'Sensors', 'Displays', 'Motors', 'Semiconductors', 'ICs', 'Relays'];
+const CATEGORIES: PartDef['category'][] = ['Boards', 'Breadboards', 'Passive', 'Power', 'Mains (AC)', 'Tools', 'Input', 'Output', 'Sensors', 'Displays', 'Motors', 'Semiconductors', 'ICs', 'Relays'];
 /** Sections open the first time the app is used; afterwards the user's choice is remembered. */
 const OPEN_BY_DEFAULT = ['Boards', 'Breadboards', 'Passive'];
 const STORAGE_KEY = 'palette-open-sections';

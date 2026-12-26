@@ -4,8 +4,8 @@
  */
 import { t } from '../i18n';
 import { partDef } from '../circuit/parts';
-import { amps, ohms, volts, watts } from '../sim/format';
-import type { Simulation } from '../sim/simulation';
+import { acVolts, amps, ohms, volts, watts } from '../sim/format';
+import type { Measured, Simulation } from '../sim/simulation';
 import type { PartData } from '../types';
 
 export interface MeterContent {
@@ -14,6 +14,9 @@ export interface MeterContent {
 }
 
 const MAX_PINS = 10;
+
+/** A voltage as text, marked ~ when it is an RMS value. */
+export const voltageText = (m: Measured) => (m.pending ? '…' : m.ac ? acVolts(m.value) : volts(m.value));
 
 /** The part's pin names, in order, without duplicates. */
 function pinNames(el: any): string[] {
@@ -45,8 +48,9 @@ export function meterContent(part: PartData, el: any, sim: Simulation | null): M
       lines.push([label, t('not connected')]);
       return;
     }
-    const v = (sim.voltageOf(part.id, a) ?? 0) - (sim.voltageOf(part.id, b) ?? 0);
-    lines.push([label, volts(v)]);
+    const m = sim.measure(part.id, a, b) ?? { value: 0, ac: false };
+    const v = m.value;
+    lines.push([label, voltageText(m)]);
     if (i === 0 && spec.ohmic && resistances.length) {
       const current = v / resistances[0][1];
       lines.push(['Current', amps(current)], ['Power|meter', watts(v * current)]);
@@ -55,8 +59,8 @@ export function meterContent(part: PartData, el: any, sim: Simulation | null): M
 
   const listed = spec.pins ?? (across.length ? [] : pins.filter((p) => sim.isConnected(part.id, p)));
   for (const pin of listed.slice(0, MAX_PINS)) {
-    const v = sim.voltageOf(part.id, pin);
-    lines.push([pin, v === null || !sim.isConnected(part.id, pin) ? t('not connected') : volts(v)]);
+    const v = sim.measure(part.id, pin);
+    lines.push([pin, v === null || !sim.isConnected(part.id, pin) ? t('not connected') : voltageText(v)]);
   }
   if (listed.length > MAX_PINS) lines.push(['', t('+ {n} more pins', { n: listed.length - MAX_PINS })]);
   lines.push(...sim.readingsOf(part.id));

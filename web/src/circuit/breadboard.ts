@@ -121,7 +121,7 @@ export class BreadboardElement extends HTMLElement {
       .hole { fill: #3d3d3d; }
       .hole.occupied { fill: #2fae4a; }
       .hole.hl { fill: #43c25d; }
-      text { font: 5.5px sans-serif; fill: #8a8a8a; user-select: none; }
+      sim-breadboard text { font: 5.5px sans-serif; fill: #8a8a8a; user-select: none; }
     `;
     el('rect', { x: 0.5, y: 0.5, width: w - 1, height: h - 1, rx: 4, fill: '#ecebe6', stroke: '#c9c7bf' });
     // Center channel

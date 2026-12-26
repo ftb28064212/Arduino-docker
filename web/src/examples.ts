@@ -52,6 +52,7 @@ const GREEN = '#2e7d32';
 const BLUE = '#1565c0';
 const YELLOW = '#f9a825';
 const ORANGE = '#ef6c00';
+const BROWN = '#8d4a1f';
 
 export const EMPTY_SKETCH = `void setup() {
   // put your setup code here, to run once:
@@ -2773,6 +2774,147 @@ void loop() {
   ],
 });
 
+// ------------------------------------------------------------ Mains (AC)
+
+EXAMPLES.push(
+  {
+    name: 'AC lamp on a relay',
+    description: 'A button switches a mains light bulb on and off through a relay module.',
+    code: `// A 5 V pin can't switch a mains bulb, but it can switch a relay. The
+// relay's contacts (COM and NO) sit in the bulb's live wire, and nothing
+// connects the mains side to the Arduino side.
+//
+// SIMULATION ONLY: mains voltage can kill. Don't build this without
+// someone qualified to work on mains wiring.
+const int BUTTON_PIN = 12;   // to GND when pressed
+const int RELAY_PIN = 7;     // the relay module's IN (active HIGH)
+
+bool lampOn = false;
+int lastButton = HIGH;
+
+void setup() {
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(RELAY_PIN, OUTPUT);
+  Serial.begin(9600);
+  Serial.println("Press the button to switch the lamp");
+}
+
+void loop() {
+  int button = digitalRead(BUTTON_PIN);
+  if (button == LOW && lastButton == HIGH) {   // just pressed
+    lampOn = !lampOn;
+    digitalWrite(RELAY_PIN, lampOn ? HIGH : LOW);
+    Serial.println(lampOn ? "Lamp on" : "Lamp off");
+    delay(50);                                 // skip the contact bounce
+  }
+  lastButton = button;
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'btn1', type: 'pushbutton', props: { color: 'green' }, pinAt: ['1.l', 200, -75] },
+      { id: 'relay1', type: 'relay-module', pinAt: ['IN', 340, 130] },
+      { id: 'outlet1', type: 'ac-outlet', pinAt: ['L', 540, 60] },
+      { id: 'lamp1', type: 'ac-lamp', pinAt: ['L', 540, 240], meter: true, meterOffset: [-248, 72] },
+    ],
+    wires: [
+      ['uno1:12', 'btn1:1.l', GREEN, [[134.5, -75]]],
+      ['btn1:2.r', 'uno1:GND.1', BLACK, [[280, -56], [280, -100], [115.5, -100]]],
+      ['uno1:7', 'relay1:IN', GREEN, [[189, -20], [300, -20], [300, 130]]],
+      ['uno1:5V', 'relay1:VCC', RED, [[160, 225], [310, 225], [310, 110.8]]],
+      ['uno1:GND.2', 'relay1:GND', BLACK, [[169.5, 215], [320, 215], [320, 120.4]]],
+      ['outlet1:L', 'relay1:COM', BROWN, [[540, 85], [470, 85], [470, 120.4]]],
+      ['relay1:NO', 'lamp1:L', BROWN, [[470, 130], [470, 265], [540, 265]]],
+      ['outlet1:N', 'lamp1:N', BLUE, [[568.8, 85], [625, 85], [625, 265], [559.2, 265]]],
+    ],
+  },
+  {
+    name: 'AC fan thermostat (SSR)',
+    description: 'A temperature sensor runs a mains fan through an AC solid-state relay, straight from an Arduino pin.',
+    code: `// Fan thermostat: the solid-state relay (SSR) needs only a few mA, so an
+// Arduino pin drives its input directly. Inside, light links the input to
+// the mains side, so the two stay separate.
+//
+// While it runs, click the sensor and drag its temperature above 28.
+//
+// SIMULATION ONLY: mains voltage can kill. Don't build this without
+// someone qualified to work on mains wiring.
+const int SSR_PIN = 8;
+const float FAN_ON = 28.0;    // switches on above this...
+const float FAN_OFF = 26.0;   // ...and off below this, so it doesn't flicker
+
+bool fan = false;
+
+void setup() {
+  pinMode(SSR_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  // 10k NTC thermistor (beta 3950) with a 10k resistor
+  int raw = constrain(analogRead(A0), 1, 1022);
+  float celsius = 1.0 / (log(1.0 / (1023.0 / raw - 1.0)) / 3950.0 + 1.0 / 298.15) - 273.15;
+
+  if (celsius > FAN_ON) fan = true;
+  if (celsius < FAN_OFF) fan = false;
+  digitalWrite(SSR_PIN, fan ? HIGH : LOW);
+
+  Serial.print(celsius, 1);
+  Serial.println(fan ? " C  fan ON" : " C  fan off");
+  delay(500);
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'ntc1', type: 'ntc-temperature', x: -210, y: 80, props: { temperature: 32 } },
+      { id: 'ssr1', type: 'ac-ssr', pinAt: ['IN+', 340, 60] },
+      { id: 'outlet1', type: 'ac-outlet', pinAt: ['L', 540, 20] },
+      { id: 'motor1', type: 'ac-motor', pinAt: ['L', 540, 220], meter: true, meterOffset: [-268, 75] },
+    ],
+    wires: [
+      ['ntc1:GND', 'uno1:GND.2', BLACK, [[-55, 106.2], [-55, 225], [169.5, 225]]],
+      ['ntc1:VCC', 'uno1:5V', RED, [[-65, 115.8], [-65, 235], [160, 235]]],
+      ['ntc1:OUT', 'uno1:A0', GREEN, [[-45, 125.5], [-45, 245], [208, 245]]],
+      ['uno1:8', 'ssr1:IN+', ORANGE, [[173, -25], [340, -25]]],
+      ['uno1:GND.1', 'ssr1:IN-', BLACK, [[115.5, -40], [359.2, -40]]],
+      ['outlet1:L', 'ssr1:L1', BROWN, [[540, 35], [378.4, 35]]],
+      ['ssr1:L2', 'motor1:L', BROWN, [[397.6, 47], [460, 47], [460, 240], [540, 240]]],
+      ['outlet1:N', 'motor1:N', BLUE, [[568.8, 35], [625, 35], [625, 240], [559.2, 240]]],
+    ],
+  },
+  {
+    name: 'AC-coil relay (no Arduino)',
+    description: 'A mains switch works a relay with an AC coil, which swaps power between two bulbs.',
+    code: `// This circuit needs no Arduino: press Start Simulation, then click the
+// red switch.
+//
+// The switch feeds mains voltage to the relay's coil (A1 and A2). With the
+// coil on, COM connects to NO and the LED bulb lights; with it off, COM
+// connects to NC and the incandescent bulb lights.
+
+void setup() {}
+void loop() {}
+`,
+    parts: [
+      { id: 'outlet1', type: 'ac-outlet', pinAt: ['L', 60, 140] },
+      { id: 'switch1', type: 'ac-switch', pinAt: ['1', 140, 230] },
+      { id: 'relay1', type: 'ac-relay', pinAt: ['A1', 270, 230], meter: true, meterOffset: [-110, -110] },
+      { id: 'lamp1', type: 'ac-lamp', pinAt: ['L', 460, 130], props: { kind: 'incandescent', watts: '60' } },
+      { id: 'lamp2', type: 'ac-lamp', pinAt: ['L', 460, 330], props: { kind: 'led', watts: '10' } },
+    ],
+    wires: [
+      ['outlet1:L', 'switch1:1', BROWN, [[60, 230]]],
+      ['switch1:2', 'relay1:A1', BROWN],
+      ['outlet1:N', 'relay1:A2', BLUE, [[88.8, 170], [120, 170], [120, 290], [250, 290], [250, 249.2]]],
+      ['outlet1:L', 'relay1:COM', BROWN, [[60, 310], [400, 310], [400, 239.6]]],
+      ['relay1:NC', 'lamp1:L', BROWN, [[410, 230], [410, 150], [460, 150]]],
+      ['relay1:NO', 'lamp2:L', BROWN, [[385, 249.2], [385, 350], [460, 350]]],
+      ['outlet1:N', 'lamp1:N', BLUE, [[88.8, 160], [479.2, 160]]],
+      ['lamp1:N', 'lamp2:N', BLUE, [[479.2, 160], [540, 160], [540, 350], [479.2, 350]]],
+    ],
+  },
+);
+
 export interface ExampleGroup {
   section?: string;
   name: string;
@@ -2801,7 +2943,8 @@ export const EXAMPLE_GROUPS: ExampleGroup[] = [
   { name: 'Servo motors', examples: ['Servo sweep', 'Servo knob', 'Joystick servo control', 'Keypad door lock', 'RFID door lock'] },
   { name: 'DC motors', examples: ['DC motor (TA6586)', 'Motor speed knob', 'Transistor fan'] },
   { name: 'Stepper motors', examples: ['Stepper motor (A4988)', 'Stepper knob'] },
-  { section: 'Power & circuits', name: 'Relays', examples: ['Relays & power supply', 'Relay timer'] },
+  { section: 'Power & circuits', name: 'Relays', examples: ['Relays & power supply', 'Relay timer', 'AC lamp on a relay', 'AC-coil relay (no Arduino)'] },
+  { name: 'Mains (AC)', examples: ['AC lamp on a relay', 'AC fan thermostat (SSR)', 'AC-coil relay (no Arduino)'] },
   { name: 'Transistors', examples: ['Transistor switch', 'Transistor fan'] },
   { name: 'Chips (555, 74HC595)', examples: ['Shift register (74HC595)', 'Shift register chaser', '555 blinker (no Arduino)'] },
   { name: 'Capacitors', examples: ['Capacitor fade (no Arduino)', '555 blinker (no Arduino)'] },

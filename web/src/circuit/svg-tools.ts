@@ -230,7 +230,7 @@ export class OscilloscopeElement extends SvgPart {
       ],
       svg: `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="7" fill="#dfe3e6" stroke="#8c949b" stroke-width="1.2"/>
         <rect x="${x - 6}" y="${y - 6}" width="${sw + 12}" height="${sh + 12}" rx="4" fill="#23282d"/>
-        <text x="${px(25.5)}" y="17" font-size="6.5" font-weight="700" text-anchor="middle" fill="#2f363c">OSCILLOSCOPE</text>
+        <text x="${px(25.5)}" y="17" font-size="5.4" font-weight="700" text-anchor="middle" fill="#2f363c">OSCILLOSCOPE</text>
         <text x="${px(25.5)}" y="25" font-size="4.6" text-anchor="middle" fill="#59616a">2 CH · 1 MΩ</text>
         ${knob(px(24.1), 46, 'TIME/DIV')}${knob(px(27.6), 46, 'TRIGGER')}
         ${knob(px(24.1), 86, 'CH1 V/DIV')}${knob(px(27.6), 86, 'CH2 V/DIV')}

@@ -5,6 +5,7 @@ import { PinI2cBus } from './usi';
 import { SoftSerial } from './mcu';
 import { Solver } from './solver';
 import { referenceModel, TIME_STEP } from './analog';
+import { RmsMeter } from './ac';
 import type { I2cDevice, SimContext, SimModel, SpiDevice } from './model';
 import { buildNetlist } from '../circuit/netlist';
 import { partDef } from '../circuit/parts';
@@ -23,6 +24,23 @@ export interface SimulationOptions {
   onStatus(status: { speed: number; time: number }): void;
   onWarning(partId: string, warning: string | undefined): void;
   log(msg: string): void;
+}
+
+/** A measured voltage: RMS if `ac`. */
+export interface Measured {
+  value: number;
+  ac: boolean;
+  /** Still being measured */
+  pending?: boolean;
+}
+
+interface Probe {
+  a: number;
+  /** Reference node, or -1 for 0 V */
+  b: number;
+  meter: RmsMeter;
+  /** When it was last read (wall clock) */
+  used: number;
 }
 
 const MAX_ITERATIONS = 40;
@@ -56,6 +74,10 @@ export class Simulation {
   private serialBuf = '';
   private txLedUntil = 0;
   private boardEl: any;
+  /** Nodes of circuits fed by a mains outlet: their voltages are read as averages, not at one instant */
+  private acNodes = new Set<number>();
+  /** Node pairs being averaged because a meter or the pointer is on them */
+  private probes = new Map<string, Probe>();
 
   constructor(private opts: SimulationOptions) {
     const boards = opts.parts.filter((p) => partDef(p.type).board);
@@ -184,6 +206,7 @@ export class Simulation {
       this.avr.busPins.add(pins.sda).add(pins.scl);
     }
     this.addReferences(net.netOf, circuitOf, board ? boards[0] : null, sources);
+    this.warnMainsContact(net.netOf, circuitOf);
     this.solver.setNodeCount(nodeOfNet.size);
     if (this.models.some((m) => m.model.transient)) {
       this.stepCycles = Math.round(TIME_STEP * this.clockHz);
@@ -315,12 +338,43 @@ export class Simulation {
       if (gnd !== undefined) referenced.add(circuitOf(gnd));
     }
     for (const src of sources) {
-      const key = pinKey(src.id, '-');
+      const key = pinKey(src.id, partDef(src.type).reference ?? '-');
       const netId = netOf.get(key);
       if (netId === undefined || referenced.has(circuitOf(netId))) continue;
       referenced.add(circuitOf(netId));
       const node = this.nodeOfNet.get(netId);
       if (node !== undefined) this.models.push({ id: '', model: referenceModel(node) });
+    }
+  }
+
+  /**
+   * Find what the mains outlets feed. Low-voltage parts must stay separate from
+   * them (behind relay contacts, an SSR or an isolated supply): warn on an outlet
+   * joined to a board, a module or a battery. A 24 V transformer is exempt.
+   */
+  private warnMainsContact(netOf: Map<string, number>, circuitOf: (netId: number) => number) {
+    const circuitsOf = (part: PartData, pins: string[]) =>
+      pins.map((pin) => netOf.get(pinKey(part.id, pin))).filter((n): n is number => n !== undefined).map(circuitOf);
+    const outlets = this.opts.parts.filter((p) => partDef(p.type).mains);
+    if (!outlets.length) return;
+    const fed = new Set(outlets.flatMap((p) => circuitsOf(p, ['L', 'N'])));
+    for (const [net, node] of this.nodeOfNet) if (fed.has(circuitOf(net))) this.acNodes.add(node);
+    for (const outlet of outlets) {
+      if (String(outlet.props.standard) === '24') continue;
+      const mine = new Set(circuitsOf(outlet, ['L', 'N']));
+      const touched = this.opts.parts.filter((p) => {
+        const def = partDef(p.type);
+        if (def.mains) return false;
+        const lowVoltage = this.opts.pinsOf(p.id).map((q) => q.name).filter((pin) =>
+          def.board ? true : def.signals ? isSignal(def, pin) || pin === 'GND' : def.source ? pin === '+' || pin === '-' : false,
+        );
+        return circuitsOf(p, lowVoltage).some((c) => mine.has(c));
+      });
+      if (!touched.length) continue;
+      this.models.find((m) => m.id === outlet.id)!.groundWarning = tr(
+        'Danger: mains voltage reaches {parts}. In real life this destroys them and can kill. Keep the mains side separate: only relay contacts, a solid-state relay’s load terminals or an AC-DC supply’s input may touch it.',
+        { parts: touched.map((p) => p.id).join(', ') },
+      );
     }
   }
 
@@ -347,12 +401,39 @@ export class Simulation {
     return this.models.find((m) => m.id === partId)?.model.readings?.() ?? [];
   }
 
-  /** Voltage of a pin (relative to GND), or null if nothing electrical is attached to it. */
-  voltageOf(partId: string, pin: string): number | null {
+  private nodeAt(partId: string, pin: string): number | null {
     const netId = this.netOf.get(pinKey(partId, pin));
-    if (netId === undefined) return null;
-    const node = this.nodeOfNet.get(netId);
-    return node === undefined ? null : this.solver.voltages[node];
+    return (netId === undefined ? undefined : this.nodeOfNet.get(netId)) ?? null;
+  }
+
+  /**
+   * Voltage of a pin relative to GND, or to another pin of the part; null if
+   * nothing electrical is attached to it. In a circuit fed by the mains it is
+   * measured over 0.1 s from the first call on (`pending` until then): the RMS
+   * voltage where it alternates, otherwise the average.
+   */
+  measure(partId: string, pin: string, ref?: string): Measured | null {
+    const a = this.nodeAt(partId, pin);
+    const b = ref === undefined ? -1 : this.nodeAt(partId, ref);
+    if (a === null || b === null) return null;
+    const v = this.solver.voltages;
+    const now = () => v[a] - (b < 0 ? 0 : v[b]);
+    if (!this.acNodes.has(a) && !this.acNodes.has(b)) return { value: now(), ac: false };
+    const key = `${a}:${b}`;
+    const t = this.avr.cpu.cycles / this.clockHz;
+    let probe = this.probes.get(key);
+    if (!probe) {
+      probe = { a, b, meter: new RmsMeter(t), used: 0 };
+      probe.meter.set(now(), 0, t);
+      this.probes.set(key, probe);
+    }
+    probe.used = performance.now();
+    const m = probe.meter;
+    m.advance(t);
+    if (!m.ready) return { value: 0, ac: true, pending: true };
+    // A rectified and smoothed voltage still ripples a little: that is DC
+    const ripple = Math.sqrt(Math.max(0, m.vrms * m.vrms - m.mean * m.mean));
+    return ripple > 0.5 * Math.abs(m.mean) && ripple > 1e-3 ? { value: m.vrms, ac: true } : { value: m.mean, ac: false };
   }
 
   private onStep = () => {
@@ -406,6 +487,7 @@ export class Simulation {
     }
     const t = this.avr.cpu.cycles / this.clockHz;
     for (let i = 0; i < models.length; i++) models[i].model.update?.(v, t);
+    for (const p of this.probes.values()) p.meter.set(v[p.a] - (p.b < 0 ? 0 : v[p.b]), 0, t);
     if (this.tickDue) {
       // Commit the time step; once nothing moves any more, stop stepping until the next change
       this.tickDue = false;
@@ -472,6 +554,7 @@ export class Simulation {
         this.opts.onWarning(entry.id, entry.warning);
       }
     }
+    for (const [key, p] of this.probes) if (performance.now() - p.used > 1000) this.probes.delete(key);
     if (this.boardEl) this.boardEl.ledTX = cpu.cycles < this.txLedUntil;
     if (this.serialBuf) {
       this.opts.onSerial(this.serialBuf);

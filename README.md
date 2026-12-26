@@ -2,7 +2,7 @@
 
 A browser-based Arduino simulator that runs in Docker. You build circuits by dragging parts onto a canvas and wiring them, the way Tinkercad Circuits works. You write the sketch in a code editor and run it on an emulated ATmega328P (Arduino Uno or Nano), or on a bare ATtiny85 or ATtiny84 chip.
 
-![The editor running the Button example: parts palette, circuit canvas, code editor and Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/overview.png?v=bb33617)
+![The editor running the Button example: parts palette, circuit canvas, code editor and Serial Monitor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/overview.png?v=40ac20a)
 
 - **Real firmware.** Sketches are compiled with the official `arduino-cli` and AVR toolchain inside the container. The resulting `.hex` runs instruction by instruction in the browser on [avr8js](https://github.com/wokwi/avr8js), with its timers, PWM, ADC, USART and interrupts.
 - **Electrical simulation.** Wires, breadboard strips and every part are combined into a circuit, and a nodal-analysis solver works out the voltages over time, including capacitors charging and transistors switching. A missing pull-up, a wrong resistor or a backwards LED behaves the way it would on a real bench. So does a missing ground: a module, sensor or potentiometer powered from its own supply only exchanges signals with the Arduino when its supply's ground is wired to the Arduino's GND. Without it, the pins read as unconnected and a ⚠ warning names them. Parts that are overloaded (an LED without a resistor, a transistor without a base resistor, a reversed electrolytic capacitor) show a ⚠ warning. While the simulation runs, hover over any pin to read its voltage, or turn on a part's **meter**: a small window next to it with its live voltage, current or resistance.
@@ -16,58 +16,60 @@ A browser-based Arduino simulator that runs in Docker. You build circuits by dra
 
 | | |
 |---|---|
-| ![An Arduino Nano plugged into a breadboard, blinking an LED](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/nano-breadboard.png?v=bb33617) | ![Three breadboards snapped together, with the Un-snap button in the selected board's panel](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/breadboards-snapped.png?v=bb33617) |
+| ![An Arduino Nano plugged into a breadboard, blinking an LED](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/nano-breadboard.png?v=40ac20a) | ![Three breadboards snapped together, with the Un-snap button in the selected board's panel](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/breadboards-snapped.png?v=40ac20a) |
 | **Nano on a breadboard:** the Nano's pins plug straight into the holes. | **Snapped breadboards:** boards lock together and move as one; **Un-snap** separates one, keeping its parts and wires. |
-| ![An ATtiny85 on a breadboard powered by AA cells, dimming an LED from a knob, with its Serial output shown](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/attiny85.png?v=bb33617) | ![An ATtiny84 running a pedestrian crossing with three LEDs and a button](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/attiny84.png?v=bb33617) |
+| ![An ATtiny85 on a breadboard powered by AA cells, dimming an LED from a knob, with its Serial output shown](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/attiny85.png?v=40ac20a) | ![An ATtiny84 running a pedestrian crossing with three LEDs and a button](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/attiny84.png?v=40ac20a) |
 | **ATtiny85:** a bare chip on a breadboard, powered by AA cells; its software Serial shows in the Serial Monitor. | **ATtiny84:** a pedestrian crossing traffic light with a button. |
-| ![An ATtiny85 driving a 128×64 OLED display over I²C, showing its uptime](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/attiny85-oled.png?v=bb33617) | |
+| ![An ATtiny85 driving a 128×64 OLED display over I²C, showing its uptime](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/attiny85-oled.png?v=40ac20a) | |
 | **ATtiny85 with an OLED:** the chip's USI drives the display over I²C, with the Tiny4kOLED library. | |
 
 ### Measuring and debugging
 
 | | |
 |---|---|
-| ![Hovering the transistor's base pin shows 0.72 V](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png?v=bb33617) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png?v=bb33617) |
+| ![Hovering the transistor's base pin shows 0.72 V](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/voltage-probe.png?v=40ac20a) | ![A buck and a boost converter fed from a 9 V battery, with meter windows showing voltages and currents](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/converters-meters.png?v=40ac20a) |
 | **Voltage probe:** hover over any pin while simulating to read its voltage. | **Meters:** small windows beside each part show its live voltage, current and power. |
-| ![A two-channel oscilloscope showing a PWM signal and a tone, and a voltmeter reading the PWM average](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oscilloscope.png?v=bb33617) | ![The pin activity window beside the RGB color mixer, showing three PWM outputs and three analog inputs](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/pin-activity.png?v=bb33617) |
+| ![A two-channel oscilloscope showing a PWM signal and a tone, and a voltmeter reading the PWM average](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oscilloscope.png?v=40ac20a) | ![The pin activity window beside the RGB color mixer, showing three PWM outputs and three analog inputs](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/pin-activity.png?v=40ac20a) |
 | **Oscilloscope and voltmeter:** the scope shows pin 9's PWM and a 1 kHz tone; the voltmeter reads the PWM average. | **Pin activity:** a window listing what every Arduino pin is doing, with PWM duty, frequency and analog voltages. |
 
 ### Displays and lights
 
 | | |
 |---|---|
-| ![A 16×2 LCD showing the temperature read from an NTC sensor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/lcd.png?v=bb33617) | ![A 128×64 OLED display showing text and a bouncing ball](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oled.png?v=bb33617) |
+| ![A 16×2 LCD showing the temperature read from an NTC sensor](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/lcd.png?v=40ac20a) | ![A 128×64 OLED display showing text and a bouncing ball](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/oled.png?v=40ac20a) |
 | **LCD thermometer:** an NTC sensor's temperature on a 16×2 LCD, in °C and °F. | **OLED display:** an SSD1306 128×64 OLED over I²C, drawn by the Adafruit SSD1306 library. |
-| ![A 4-digit 7-segment display counting seconds and tenths on a breadboard](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stopwatch-4digit.png?v=bb33617) | ![A WS2812 LED strip showing a rainbow](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ws2812-strip.png?v=bb33617) |
+| ![A 4-digit 7-segment display counting seconds and tenths on a breadboard](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stopwatch-4digit.png?v=40ac20a) | ![A WS2812 LED strip showing a rainbow](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ws2812-strip.png?v=40ac20a) |
 | **4-digit stopwatch:** a multiplexed 7-segment display counts seconds and tenths. | **RGB LED strip:** 16 WS2812 LEDs driven by the Adafruit NeoPixel library. |
 
 ### Inputs and sensors
 
 | | |
 |---|---|
-| ![Dragging the analog joystick while two servos follow it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/joystick-servos.png?v=bb33617) | ![An RC522 RFID reader with a card on it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/rfid.png?v=bb33617) |
+| ![Dragging the analog joystick while two servos follow it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/joystick-servos.png?v=40ac20a) | ![An RC522 RFID reader with a card on it](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/rfid.png?v=40ac20a) |
 | **Analog joystick:** drag the stick while simulating and two servos follow it in real time. | **RFID reader:** pick a card or key fob in the reader's panel; the MFRC522 library reads its UID. |
-| ![An ultrasonic sensor and a buzzer wired to the Uno](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/parking-sensor.png?v=bb33617) | ![A light-dependent resistor and an LED on a breadboard, the LED glowing in the dark](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/night-light.png?v=bb33617) |
+| ![An ultrasonic sensor and a buzzer wired to the Uno](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/parking-sensor.png?v=40ac20a) | ![A light-dependent resistor and an LED on a breadboard, the LED glowing in the dark](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/night-light.png?v=40ac20a) |
 | **Parking sensor:** the closer the object in front of the ultrasonic sensor, the faster the buzzer beeps. | **Night light:** a light-dependent resistor senses the dark and the LED glows brighter. |
 
 ### Motors and power
 
 | | |
 |---|---|
-| ![A DC motor with a fan spun by a TA6586 motor driver](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dc-motor.png?v=bb33617) | ![A stepper motor with a position arm, driven by an A4988](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stepper-arm.png?v=bb33617) |
+| ![A DC motor with a fan spun by a TA6586 motor driver](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dc-motor.png?v=40ac20a) | ![A stepper motor with a position arm, driven by an A4988](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/stepper-arm.png?v=40ac20a) |
 | **DC motor:** a TA6586 H-bridge speeds a motor up with PWM; the fan shows direction and speed. | **Stepper motor:** an A4988 driver turns the motor; the arm and scale show its position. |
-| ![A relay module and a solid-state relay switching 12 V LED loads from the bench power supply](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/relays-power-supply.png?v=bb33617) | ![A 9 V battery, capacitor and LED with no Arduino](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/capacitor-fade.png?v=bb33617) |
+| ![A relay module and a solid-state relay switching 12 V LED loads from the bench power supply](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/relays-power-supply.png?v=40ac20a) | ![A 9 V battery, capacitor and LED with no Arduino](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/capacitor-fade.png?v=40ac20a) |
 | **Relays and power supply:** a relay module and a solid-state relay switch 12 V loads. | **No Arduino needed:** a battery charges a capacitor, and the LED fades out as it discharges. |
+| ![A mains light bulb switched on by the Arduino through a relay module](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ac-lamp-relay.png?v=40ac20a) | ![A mains fan motor driven from an Arduino pin through an AC solid-state relay](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/ac-fan-ssr.png?v=40ac20a) |
+| **Mains lamp:** a relay module switches a 120 V bulb, with a meter showing its RMS voltage and current. | **Mains fan:** an AC solid-state relay runs a fan motor when the temperature sensor gets warm. |
 
 ### The editor
 
 | | |
 |---|---|
-| ![The Examples menu, sorted by component, showing the servo motor examples](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png?v=bb33617) | ![A missing semicolon underlined in the code editor, with the compiler message in the Output tab](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/compile-error.png?v=bb33617) |
-| **Examples:** 56 ready-made circuits, sorted by component. | **Compiler errors:** mistakes are underlined in the code, with the message from the compiler below. |
-| ![Dark mode: the stepper knob example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png?v=bb33617) | ![The interface in Spanish, with the Settings menu open](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png?v=bb33617) |
+| ![The Examples menu, sorted by component, showing the servo motor examples](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/examples-menu.png?v=40ac20a) | ![A missing semicolon underlined in the code editor, with the compiler message in the Output tab](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/compile-error.png?v=40ac20a) |
+| **Examples:** 59 ready-made circuits, sorted by component. | **Compiler errors:** mistakes are underlined in the code, with the message from the compiler below. |
+| ![Dark mode: the stepper knob example running on a mid-grey canvas](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/dark-mode.png?v=40ac20a) | ![The interface in Spanish, with the Settings menu open](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/settings-spanish.png?v=40ac20a) |
 | **Dark mode:** a mid-grey canvas keeps dark parts and black wires easy to see. | **Settings and languages:** dark mode, the code panel, pin activity and English / Español / Français. |
-| ![The Arduino reference window open on the Servo library, after pressing F1 on servo.write in the sketch](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/reference.png?v=bb33617) | |
+| ![The Arduino reference window open on the Servo library, after pressing F1 on servo.write in the sketch](https://raw.githubusercontent.com/ftb28064212/Arduino-docker/screenshots/screenshots/reference.png?v=40ac20a) | |
 | **Coding reference:** the Arduino language and the libraries the examples use, searchable; F1 in the code looks up the word at the cursor. It can pop out into a separate window. | |
 
 The screenshots live on a separate `screenshots` branch, so cloning the project as shown below does not download them.
@@ -203,7 +205,7 @@ To use another port here, change the first `8080` in `-p 8080:8080`.
    **⟲ Reset Simulation** restarts the sketch from the beginning, like pressing the board's reset button. The circuit is locked while the simulation runs; stop it to edit again.
 6. **Save.** **Save** (Ctrl+S) stores the project on the server, in the `/data` volume, and **Open** lists saved projects. **File ▾** downloads or imports projects as JSON, and also exports the sketch or the compiled `.hex`. The current project is also autosaved in the browser.
 
-**Examples ▾** contains 56 ready-made circuits, sorted by component. Point at a component on the left, such as LEDs, Potentiometers, Servo motors or Relays, to see its examples on the right; click one to load it. Most components have two to five examples, from a first test to a small project: for example, servo motors have a sweep, a knob, a joystick, a keypad door lock and an RFID door lock. A few examples need no Arduino at all (the 555 blinker, Capacitor fade, Buck & boost converters and Voltage divider), and four run on an ATtiny chip instead (under Microcontrollers → ATtiny chips).
+**Examples ▾** contains 59 ready-made circuits, sorted by component. Point at a component on the left, such as LEDs, Potentiometers, Servo motors or Relays, to see its examples on the right; click one to load it. Most components have two to five examples, from a first test to a small project: for example, servo motors have a sweep, a knob, a joystick, a keypad door lock and an RFID door lock. A few examples need no Arduino at all (the 555 blinker, Capacitor fade, Buck & boost converters, Voltage divider and AC-coil relay), and four run on an ATtiny chip instead (under Microcontrollers → ATtiny chips).
 
 These libraries are pre-installed: Servo, LiquidCrystal, Stepper, Keypad, MFRC522, Adafruit NeoPixel, IRremote, Adafruit SSD1306 (with Adafruit GFX and BusIO) and Tiny4kOLED. Install others from **Libraries**. Libraries installed from **Libraries** are kept in the `libraries` volume, so they survive rebuilds. When an update brings new pre-installed libraries, the server copies them into that volume at startup; it never replaces a library you installed yourself.
 
@@ -220,6 +222,18 @@ Besides the Uno and Nano, **Boards** in the palette has two bare microcontroller
 - **Pin activity** lists the chip's own pins.
 
 
+### Mains (AC)
+
+> **Simulation only.** Mains voltage can kill and start fires. These parts are for learning how such circuits work; leave real mains wiring to a qualified person.
+
+The **Mains (AC)** section of the palette has an outlet and things to run from it. Pick the outlet's voltage in its panel (120 V, 230 V or 24 V), and give each load the same voltage under **Made for**: a 120 V bulb on 230 V burns out, and a 230 V one on 120 V stays dim.
+
+- **Switching from the Arduino.** Put the contacts of the **5V relay module** (COM and NO), or the load terminals of the **AC solid-state relay** (L1 and L2), in the live (L) wire. The Arduino's side stays completely separate; joining the two, or wiring the mains to an Arduino pin, shows a ⚠ danger warning on the outlet.
+- **AC solid-state relay.** An Arduino pin can drive its input directly. Like a real zero-crossing type, it switches on where the voltage crosses zero and off where the current does, so it can't switch off a DC load. The older **Solid-state relay** under Relays is for DC loads only.
+- **Relay with an AC coil.** Its coil runs from the mains (or 24 V AC) through a switch or another relay, not from an Arduino pin.
+- **Circuit breaker.** A short circuit, or a lasting load above 15 A (16 A at 230 V, 4 A at 24 V), trips it. Fix the circuit, then switch the outlet off and on in its panel.
+- **Measuring.** In mains circuits, meters and the hover voltage show RMS values, marked `~` (for example `120.0 V~`). Set the voltmeter to AC, or use the oscilloscope at 50 or 100 V per division to see the sine wave. A rectified and smoothed voltage reads as DC.
+
 ### Components
 
 | Category | Parts |
@@ -228,7 +242,8 @@ Besides the Uno and Nano, **Boards** in the palette has two bare microcontroller
 | Breadboards | Half and full size, with power rails. They snap together edge to edge. |
 | Passive | Resistor, ceramic capacitor (10 pF – 1 µF), electrolytic capacitor (1 µF – 2200 µF, polarized) |
 | Power | 9V battery, AA battery pack (1–4 cells), CR2032 coin cell, bench power supply (1–12 V, adjustable while running, current limit 100 mA – 3 A, live V/A readout), buck converter (LM2596: 4.5–40 V in, 1.25–35 V out, 3 A), boost converter (MT3608: 2–24 V in, 5–28 V out, 2 A); both converters are adjustable while running, about 90% efficient (the input draws the output power), limit their output current, and show the output voltage on a small display |
-| Tools | Voltmeter (10 MΩ input; DC reads the average, so 50% PWM reads half the supply; AC reads true RMS), two-channel oscilloscope (1 MΩ inputs; 10 µs – 1 s per division, 0.1 – 10 V per division, channel positions, CH1 rising-edge trigger in auto, normal or roll mode; shows frequency, peak-to-peak and average of each channel) |
+| Mains (AC) | Outlet (120 V 60 Hz, 230 V 50 Hz or a 24 V transformer, behind a circuit breaker), light bulb (incandescent or LED), AC motor (induction with a fan, or a slow synchronous gear motor), heating element (100 W – 2 kW), rocker switch, relay with an AC coil, AC solid-state relay (3–32 V DC or mains control input), isolated AC-DC supply (5, 12 or 24 V out): see [Mains (AC)](#mains-ac) |
+| Tools | Voltmeter (10 MΩ input; DC reads the average, so 50% PWM reads half the supply; AC reads true RMS), two-channel oscilloscope (1 MΩ inputs; 10 µs – 1 s per division, 0.1 – 100 V per division, channel positions, CH1 rising-edge trigger in auto, normal or roll mode; shows frequency, peak-to-peak and average of each channel) |
 | Semiconductors | Diodes (1N4148, 1N4007, 1N5819 Schottky), Zener diodes (3.3 / 5.1 / 9.1 / 12 V), NPN (2N2222, 2N3904, TIP120 Darlington), PNP (2N3906, TIP125), N-MOSFET (2N7000, IRLZ44N), P-MOSFET (BS250, IRF9540N) |
 | ICs | All three straddle a breadboard's middle channel. **555 timer:** makes pulses without a microcontroller, such as blinking an LED or making a tone (astable), a timed one-shot delay (monostable) or PWM. **74HC595 shift register:** adds 8 outputs (LEDs, 7-segment digits) using 3 Arduino pins; chips can be chained for more. **TA6586 H-bridge:** runs a DC motor forwards and backwards from two pins, with PWM for speed, brake and coast. |
 | Motors | Servo (0–180°, Servo library), DC motor (3–6 V, with back-EMF and inertia; put a flag or fan on the shaft to see direction and speed, with a live RPM readout), bipolar stepper motor (200 steps per turn, works with any driver; put an arm on the shaft to read its position against a 30° scale), A4988 stepper driver (STEP/DIR, 1/2–1/16 microstepping, 8–35 V motor supply) |
@@ -238,7 +253,7 @@ Besides the Uno and Nano, **Boards** in the palette has two bare microcontroller
 | Sensors | Photoresistor (LDR) module, bare photoresistor, NTC temperature module, HC-SR04 ultrasonic, PIR motion, tilt switch, IR receiver (38 kHz), MFRC522 RFID reader with a MIFARE Classic 1K card and key fob (SPI; read and write) |
 | Displays | 16×2 LCD (HD44780, parallel 4/8-bit), 7-segment digit, 4-digit 7-segment display (multiplexed, with a colon), 0.96" 128×64 OLED (SSD1306 over I²C at 0x3C or 0x3D; white, blue or yellow/blue panel) |
 
-Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard, capacitors, diodes, transistors, batteries, relays, power supply, bare photoresistor, DC motor, DIP chips, A4988, WS2812 strip, RFID reader and OLED module are custom elements.
+Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT). The breadboard, capacitors, diodes, transistors, batteries, relays, power supply, bare photoresistor, DC motor, DIP chips, A4988, WS2812 strip, RFID reader, OLED module and mains parts are custom elements.
 
 ## Architecture
 
@@ -269,8 +284,9 @@ Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-el
 | `web/src/sim/board.ts` | Board or chip pins ↔ circuit (output drivers, pull-ups, ADC inputs, reset, an ATtiny's supply) |
 | `web/src/sim/models.ts`, `lcd.ts` | Behaviour of the digital and sensor parts |
 | `web/src/sim/analog.ts` | Capacitors, diodes, transistors, batteries, power supply, buck and boost converters, relays |
+| `web/src/sim/ac.ts` | Mains parts: outlet and breaker, bulbs, heater, motors, switch, AC-coil relay, AC solid-state relay, AC-DC supply; RMS measurement |
 | `web/src/sim/devices.ts` | Motors, stepper driver, 555, 74HC595, TA6586, WS2812, IR, RFID (SPI), SSD1306 OLED (I²C) |
-| `web/src/circuit/svg-parts.ts`, `svg-devices.ts` | Graphics for the custom parts |
+| `web/src/circuit/svg-parts.ts`, `svg-devices.ts`, `svg-ac.ts` | Graphics for the custom parts |
 | `web/src/reference.ts`, `web/src/ui/reference.ts` | Arduino coding reference: the entries, and the window that searches and shows them |
 | `web/src/ui/float-win.ts` | Movable windows (reference, pin activity): dragging by the title bar, keeping it on screen, remembering the position |
 | `web/src/ui/meter.ts`, `web/src/sim/format.ts` | Contents of the meter windows, and number formatting |
@@ -278,7 +294,7 @@ Most part graphics come from [@wokwi/elements](https://github.com/wokwi/wokwi-el
 | `web/src/sim/instruments.ts`, `web/src/circuit/svg-tools.ts` | Voltmeter and oscilloscope: models (waveform recording, trigger, measurements) and graphics |
 | `server/server.js` | Static files, compile API, project storage, library manager |
 
-How the simulation works: every time the firmware writes to a port, the circuit is solved again at that exact CPU cycle. Output pins are modelled as 5 V or 0 V behind about 25 Ω, `INPUT_PULLUP` as a 35 kΩ pull-up, diodes and transistors as piecewise-linear elements (cut-off / active / saturation for bipolar transistors, a gate-controlled resistance for MOSFETs), and capacitors with a backward-Euler companion model stepped every 20 µs while their voltages change. The solved voltages are fed back to the input pins (through a Schmitt trigger) and to the ADC. Because each topology's LU factorisation is cached, a pin toggle usually costs only one forward/back substitution, which keeps PWM, `tone()`, `pulseIn()` and LCD bit-banging accurate.
+How the simulation works: every time the firmware writes to a port, the circuit is solved again at that exact CPU cycle. Output pins are modelled as 5 V or 0 V behind about 25 Ω, `INPUT_PULLUP` as a 35 kΩ pull-up, diodes and transistors as piecewise-linear elements (cut-off / active / saturation for bipolar transistors, a gate-controlled resistance for MOSFETs), and capacitors with a backward-Euler companion model stepped every 20 µs while their voltages change. A mains outlet is a true sine wave, solved again every 50 µs. The solved voltages are fed back to the input pins (through a Schmitt trigger) and to the ADC. Because each topology's LU factorisation is cached, a pin toggle usually costs only one forward/back substitution, which keeps PWM, `tone()`, `pulseIn()` and LCD bit-banging accurate.
 
 ### Adding a component
 
@@ -316,5 +332,5 @@ Build arguments: `ARDUINO_CLI_VERSION` (default `1.6.0`), `ATTINY_CORE_URL` (the
 
 - A circuit holds one microcontroller: an Arduino Uno or Nano, or an ATtiny chip. While it has one, the board tiles in the palette are greyed out; delete it to switch to another kind. Projects saved before this rule that contain several boards still open, and the first board is the one simulated. The RFID reader is the only SPI part, and it must be wired to the hardware SPI pins (D13 SCK, D11 MOSI, D12 MISO). The OLED is the only I²C part; wire it to SDA (A4) and SCL (A5), or to the Uno's SDA/SCL header (on an ATtiny, to the pins under *I²C and the OLED* above). Other I²C addresses are not acknowledged, so an I²C scanner finds only the OLED. The OLED emulates the SSD1306 commands that the Adafruit SSD1306, U8g2 and Tiny4kOLED libraries use; its hardware scrolling commands are accepted but do nothing. The RFID reader emulates the commands the MFRC522 library uses to find tags, read their UID and read or write blocks; key authentication always succeeds.
 - On the ATtiny chips, the RFID reader doesn't work (its SPI would go through the USI, whose three-wire mode isn't emulated; only its I²C mode is), and the analog comparator is only modelled as far as Serial needs it. The simulator reads Serial's baud rate from `Serial.begin()` in the sketch; if that is a variable rather than a number, it assumes 9600. Only the 8 MHz internal clock is offered.
-- Transistor and diode models are simplified (piecewise linear), which is right for switching and biasing but not for analog amplifier design. Motors are modelled electrically (winding resistance and back-EMF), but coil inductance and flyback spikes are not, so a missing flyback diode goes unnoticed. There are no inductors or AC sources yet. The 555 is a behavioural model (thresholds at ⅓ and ⅔ of CTRL), and the IR link only carries the NEC protocol.
+- Transistor and diode models are simplified (piecewise linear), which is right for switching and biasing but not for analog amplifier design. Motors are modelled electrically (winding resistance and back-EMF), but coil inductance and flyback spikes are not, so a missing flyback diode goes unnoticed. Mains loads are modelled as resistances, so an AC motor's power factor and inductive kick-back are left out too, and there is no dimmer (phase control) yet. There are no inductors yet. The 555 is a behavioural model (thresholds at ⅓ and ⅔ of CTRL), and the IR link only carries the NEC protocol.
 - The server compiles code submitted by whoever can reach it. Run it on a trusted network, or put authentication in front of it, before exposing it to the internet.

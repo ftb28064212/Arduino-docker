@@ -29,6 +29,8 @@ import { lcdModel } from '../sim/lcd';
 import { boardModel, type BoardSpec } from '../sim/board';
 import { atmega328Pins, attiny84Pins, attiny85Pins } from '../sim/mcu';
 import './svg-parts';
+import './svg-ac';
+import { AC_DC, AC_MOTORS, acDcModel, acHeaterModel, acLampModel, acMotorModel, acRelayModel, acSourceModel, acSsrModel, MAINS, rockerSwitchModel } from '../sim/ac';
 import {
   batteryModel,
   BJTS,
@@ -89,6 +91,7 @@ export interface PartDef {
     | 'Breadboards'
     | 'Passive'
     | 'Power'
+    | 'Mains (AC)'
     | 'Semiconductors'
     | 'ICs'
     | 'Relays'
@@ -114,6 +117,10 @@ export interface PartDef {
   container?: boolean;
   /** Can act as the circuit's 0 V reference when there is no Arduino (its "-" pin). */
   source?: boolean;
+  /** The pin of a `source` that is the 0 V reference, if not "-". */
+  reference?: string;
+  /** A mains outlet: everything joined to it is at a dangerous voltage. */
+  mains?: boolean;
   /** Pin groups that are electrically isolated from each other inside the part (relays). */
   isolated?: string[][];
   /**
@@ -1079,7 +1086,134 @@ const DEVICE_PARTS: PartDef[] = [
   },
 ];
 
-PARTS.push(...ANALOG_PARTS, ...DEVICE_PARTS);
+const RATED: PropDef = { key: 'rated', label: 'Made for', type: 'select', options: [['24', '24 V AC'], ['120', '120 V AC'], ['230', '230 V AC']] };
+const wattages = (...w: number[]): PropDef => ({ key: 'watts', label: 'Power', type: 'select', options: w.map((x) => [String(x), `${x} W`] as [string, string]) });
+const LINE_LABELS = { L: 'Live (L)', N: 'Neutral (N)' };
+/** Their models report RMS values; the voltage at one instant would just flicker. */
+const RMS_METER: MeterSpec = { pins: [], across: [] };
+
+const AC_PARTS: PartDef[] = [
+  {
+    type: 'ac-outlet',
+    label: 'AC outlet (mains)',
+    category: 'Mains (AC)',
+    tag: 'sim-ac-outlet',
+    description:
+      'Mains voltage from a wall outlet, behind a circuit breaker that trips on a short circuit or overload. Keep it separate from the Arduino: switch it through relay contacts or a solid-state relay. Mains voltage can kill: this is only a simulation, so leave real mains wiring to a qualified person.',
+    defaults: { standard: '120', on: true },
+    props: [
+      { key: 'standard', label: 'Voltage', type: 'select', options: options(MAINS, ['120', '230', '24']) },
+      { key: 'on', label: 'Switched on', type: 'boolean', live: true },
+    ],
+    apply: setProps,
+    pinLabels: LINE_LABELS,
+    model: acSourceModel,
+    source: true,
+    reference: 'N',
+    mains: true,
+    meter: RMS_METER,
+  },
+  {
+    type: 'ac-lamp',
+    label: 'AC light bulb',
+    category: 'Mains (AC)',
+    tag: 'sim-ac-lamp',
+    description: 'Incandescent or LED bulb for mains voltage. Choose the voltage it is made for: too much burns it out, too little leaves it dim.',
+    defaults: { kind: 'incandescent', rated: '120', watts: '60' },
+    props: [{ key: 'kind', label: 'Type', type: 'select', options: [['incandescent', 'Incandescent'], ['led', 'LED bulb']] }, RATED, wattages(5, 10, 25, 40, 60, 100)],
+    apply: setProps,
+    pinLabels: LINE_LABELS,
+    model: acLampModel,
+    meter: RMS_METER,
+  },
+  {
+    type: 'ac-motor',
+    label: 'AC motor',
+    category: 'Mains (AC)',
+    tag: 'sim-ac-motor',
+    description:
+      'Induction motor with a fan (about 1700 RPM at 60 Hz, 1400 at 50 Hz) or a slow synchronous gear motor. Its speed depends on the mains frequency, not the voltage, and it draws extra current while starting. It does not turn on DC.',
+    defaults: { kind: 'fan', rated: '120' },
+    props: [{ key: 'kind', label: 'Type', type: 'select', options: options(AC_MOTORS, ['fan', 'gear']) }, RATED],
+    apply: setProps,
+    pinLabels: LINE_LABELS,
+    model: acMotorModel,
+    meter: RMS_METER,
+  },
+  {
+    type: 'ac-heater',
+    label: 'Heating element',
+    category: 'Mains (AC)',
+    tag: 'sim-ac-heater',
+    description: 'Resistive heater for mains voltage. It takes several seconds to heat up and glow, and to cool down. Watch the current: a relay module switches at most 10 A.',
+    defaults: { rated: '120', watts: '500' },
+    props: [RATED, wattages(100, 500, 1000, 1500, 2000)],
+    apply: setProps,
+    pinLabels: LINE_LABELS,
+    model: acHeaterModel,
+    meter: RMS_METER,
+  },
+  {
+    type: 'ac-switch',
+    label: 'Mains switch',
+    category: 'Mains (AC)',
+    tag: 'sim-rocker',
+    description: 'Rocker switch for mains voltage. Click it while simulating to switch it. Put it in the live (L) wire.',
+    defaults: { on: false },
+    props: [{ key: 'on', label: 'Switched on', type: 'boolean', live: true }],
+    apply: setProps,
+    pinLabels: { '1': 'Terminal 1', '2': 'Terminal 2' },
+    model: rockerSwitchModel,
+    meter: { across: [['Voltage', '1', '2']] },
+  },
+  {
+    type: 'ac-relay',
+    label: 'Relay (AC coil)',
+    category: 'Mains (AC)',
+    tag: 'sim-ac-relay',
+    description:
+      'Relay whose coil runs on AC, as used in heating controls and machines. With AC between A1 and A2, COM connects to NO; without it, to NC. Contacts up to 10 A. An Arduino pin cannot drive its coil: use the relay module for that.',
+    defaults: { rated: '120' },
+    props: [{ ...RATED, label: 'Coil voltage' }],
+    apply: setProps,
+    pinLabels: { A1: 'Coil (AC)', A2: 'Coil (AC)', COM: 'Common', NO: 'Normally open', NC: 'Normally closed' },
+    model: acRelayModel,
+    isolated: [['A1', 'A2'], ['COM', 'NO', 'NC']],
+    meter: RMS_METER,
+  },
+  {
+    type: 'ac-ssr',
+    label: 'Solid-state relay (AC)',
+    category: 'Mains (AC)',
+    tag: 'sim-ssr',
+    description:
+      'Solid-state relay for AC loads, up to 25 A. The control input takes 3–32 V DC (straight from an Arduino pin) or mains voltage. It switches on at a zero crossing and off when the current crosses zero, so it cannot switch off a DC load.',
+    defaults: { control: 'dc' },
+    props: [{ key: 'control', label: 'Control input', type: 'select', options: [['dc', '3–32 V DC'], ['ac', '80–250 V AC']] }],
+    apply: (el, p) => (el.props = { ...p, load: 'ac' }),
+    pinLabels: { L1: 'Load terminal 1', L2: 'Load terminal 2', 'IN+': 'Control +', 'IN-': 'Control −' },
+    model: acSsrModel,
+    isolated: [['IN+', 'IN-'], ['L1', 'L2']],
+    meter: RMS_METER,
+  },
+  {
+    type: 'ac-dc',
+    label: 'AC-DC power supply',
+    category: 'Mains (AC)',
+    tag: 'sim-ac-dc',
+    description: 'Isolated supply module: 85–264 V AC in, 5, 12 or 24 V DC out. Runs low-voltage parts such as LED strips or an ATtiny from the mains, safely separated from it.',
+    defaults: { output: '5' },
+    props: [{ key: 'output', label: 'Output', type: 'select', options: options(AC_DC, ['5', '12', '24']) }],
+    apply: setProps,
+    pinLabels: { ...LINE_LABELS, '+': 'Positive (+)', '-': 'Negative (−)' },
+    model: acDcModel,
+    source: true,
+    isolated: [['L', 'N'], ['+', '-']],
+    meter: RMS_METER,
+  },
+];
+
+PARTS.push(...ANALOG_PARTS, ...AC_PARTS, ...DEVICE_PARTS);
 
 const potResistance = (props: Record<string, any>, el: any): [string, number][] => {
   const r = Number(props.resistance) || 10000;

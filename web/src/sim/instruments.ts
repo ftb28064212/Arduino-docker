@@ -294,7 +294,7 @@ export function scopeView(trace: Trace, now: number, s: ScopeSettings, cols: num
 }
 
 export const TIMEBASES = [10e-6, 20e-6, 50e-6, 100e-6, 200e-6, 500e-6, 1e-3, 2e-3, 5e-3, 10e-3, 20e-3, 50e-3, 100e-3, 200e-3, 500e-3, 1];
-export const VOLTS_PER_DIV = [0.1, 0.2, 0.5, 1, 2, 5, 10];
+export const VOLTS_PER_DIV = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
 
 /** Two-channel oscilloscope with 1 MΩ inputs, measured against its GND clip (or circuit ground). */
 export const oscilloscopeModel: ModelFactory = (el, part, ctx) => {

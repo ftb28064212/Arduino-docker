@@ -29,3 +29,6 @@ export function ohms(r: number) {
 export function watts(p: number) {
   return Math.abs(p) < 1 ? `${trim(p * 1000, 0)} mW` : `${trim(p, 2)} W`;
 }
+
+/** An RMS (AC) voltage. */
+export const acVolts = (v: number) => (v < 1 ? `${trim(v * 1000, 0)} mV~` : `${trim(v, v < 10 ? 2 : 1)} V~`);

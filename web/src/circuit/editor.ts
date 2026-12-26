@@ -5,6 +5,8 @@ import { PITCH, type BreadboardElement } from './breadboard';
 import type { PartData, PinRef, Point, ProjectData, Rotation, WireData, WorldPin } from '../types';
 import type { Example } from '../examples';
 import { ESCAPE, Router, type Endpoint } from './router';
+import { acVolts } from '../sim/format';
+import type { Measured } from '../sim/simulation';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SNAP_DISTANCE = 8;
@@ -1310,7 +1312,7 @@ export class CircuitEditor {
   }
 
   /** While simulating: returns a pin's voltage (null if not connected). */
-  voltageProbe: ((part: string, pin: string) => number | null) | null = null;
+  voltageProbe: ((part: string, pin: string) => Measured | null) | null = null;
 
   private pinTooltip(partId: string, pin: string) {
     const part = this.getPart(partId)!;
@@ -1318,7 +1320,7 @@ export class CircuitEditor {
     const text = `${this.partLabel(partId)} · ${pin}${label ? ` — ${t(label)}` : ''}`;
     if (!this.running || !this.voltageProbe) return text;
     const v = this.voltageProbe(partId, pin);
-    return `${text}:  ${v === null ? t('not connected') : `${(Math.abs(v) < 0.005 ? 0 : v).toFixed(2)} V`}`;
+    return `${text}:  ${v === null ? t('not connected') : v.pending ? '…' : v.ac ? acVolts(v.value) : `${(Math.abs(v.value) < 0.005 ? 0 : v.value).toFixed(2)} V`}`;
   }
 
   /** Refresh the hover tooltip (voltages change while simulating). */
