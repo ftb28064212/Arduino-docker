@@ -2883,6 +2883,95 @@ void loop() {
     ],
   },
   {
+    name: 'AC light dimmer (TRIAC)',
+    description: 'A knob dims a mains light bulb with a TRIAC dimmer module, timed from its zero-crossing signal.',
+    code: `// Mains dimmer using phase control. The module's ZC output goes HIGH each
+// time the mains voltage crosses zero. The sketch then waits before it pulses
+// GATE, which switches the bulb on for the rest of that half cycle:
+//   short wait = bright, long wait = dim.
+//
+// While it runs, turn the knob: it starts at zero, with the lamp off.
+// Timer 1 does the waiting, so the timing stays exact whatever loop() does.
+//
+// SIMULATION ONLY: mains voltage can kill. Don't build this without
+// someone qualified to work on mains wiring.
+const int ZC_PIN = 2;     // must be an interrupt pin (2 or 3 on the Uno)
+const int GATE_PIN = 3;
+const int KNOB_PIN = A0;
+
+const long HALF_CYCLE = 8333;   // microseconds at 60 Hz; use 10000 at 50 Hz
+const long SHORTEST = 500;      // ZC rises just before the crossing itself
+const long LONGEST = HALF_CYCLE - 1000;
+
+volatile unsigned int waitTime = LONGEST;   // microseconds
+volatile bool lampOn = false;
+
+void zeroCross() {
+  TCNT1 = 0;                        // start timing this half cycle
+  OCR1A = waitTime * 2;             // the timer counts half microseconds
+  OCR1B = waitTime * 2 + 200;       // the pulse lasts 100 microseconds
+}
+
+ISR(TIMER1_COMPA_vect) {
+  if (lampOn) digitalWrite(GATE_PIN, HIGH);   // fire the triac
+}
+
+ISR(TIMER1_COMPB_vect) {
+  digitalWrite(GATE_PIN, LOW);      // it stays on until the next crossing
+}
+
+void setup() {
+  pinMode(GATE_PIN, OUTPUT);
+  pinMode(ZC_PIN, INPUT);
+  Serial.begin(9600);
+
+  noInterrupts();
+  TCCR1A = 0;
+  TCCR1B = _BV(CS11);                    // 16 MHz / 8 = 2 counts per microsecond
+  TIMSK1 = _BV(OCIE1A) | _BV(OCIE1B);
+  interrupts();
+  attachInterrupt(digitalPinToInterrupt(ZC_PIN), zeroCross, RISING);
+}
+
+void loop() {
+  int knob = analogRead(KNOB_PIN);
+  unsigned int wait = map(knob, 0, 1023, LONGEST, SHORTEST);
+
+  noInterrupts();           // waitTime has two bytes: change both together
+  waitTime = wait;
+  lampOn = knob > 10;       // fully off at the end of the knob's travel
+  interrupts();
+
+  Serial.print("Knob ");
+  Serial.print(map(knob, 0, 1023, 0, 100));
+  Serial.print("%  wait ");
+  Serial.print(wait);
+  Serial.println(" us");
+  delay(300);
+}
+`,
+    parts: [
+      { id: 'uno1', type: 'arduino-uno', x: 0, y: 0 },
+      { id: 'pot1', type: 'potentiometer', x: -150, y: 90 },
+      { id: 'dimmer1', type: 'ac-dimmer', pinAt: ['GATE', 350, 110.8] },
+      { id: 'outlet1', type: 'ac-outlet', pinAt: ['L', 540, 20] },
+      { id: 'lamp1', type: 'ac-lamp', pinAt: ['L', 540, 290], meter: true, meterOffset: [-190, 12] },
+    ],
+    wires: [
+      ['uno1:3', 'dimmer1:GATE', ORANGE, [[227.4, -30], [330, -30], [330, 110.8]]],
+      ['uno1:2', 'dimmer1:ZC', GREEN, [[237, -20], [320, -20], [320, 120.4]]],
+      ['uno1:GND.3', 'dimmer1:GND', BLACK, [[179, 215], [310, 215], [310, 130]]],
+      ['uno1:5V', 'dimmer1:VCC', RED, [[160, 255], [320, 255], [320, 139.6]]],
+      ['pot1:VCC', 'uno1:5V', RED, [[-101, 225], [160, 225]]],
+      ['pot1:SIG', 'uno1:A0', GREEN, [[-111, 245], [208, 245]]],
+      ['pot1:GND', 'uno1:GND.2', BLACK, [[-121, 235], [169.5, 235]]],
+      ['outlet1:L', 'dimmer1:L', BROWN, [[540, 96.4]]],
+      ['outlet1:N', 'dimmer1:N', BLUE, [[568.8, 115.6]]],
+      ['dimmer1:OUT-L', 'lamp1:L', BROWN, [[495, 134.8], [495, 315], [540, 315]]],
+      ['dimmer1:OUT-N', 'lamp1:N', BLUE, [[485, 154], [485, 325], [559.2, 325]]],
+    ],
+  },
+  {
     name: 'AC-coil relay (no Arduino)',
     description: 'A mains switch works a relay with an AC coil, which swaps power between two bulbs.',
     code: `// This circuit needs no Arduino: press Start Simulation, then click the
@@ -2944,7 +3033,7 @@ export const EXAMPLE_GROUPS: ExampleGroup[] = [
   { name: 'DC motors', examples: ['DC motor (TA6586)', 'Motor speed knob', 'Transistor fan'] },
   { name: 'Stepper motors', examples: ['Stepper motor (A4988)', 'Stepper knob'] },
   { section: 'Power & circuits', name: 'Relays', examples: ['Relays & power supply', 'Relay timer', 'AC lamp on a relay', 'AC-coil relay (no Arduino)'] },
-  { name: 'Mains (AC)', examples: ['AC lamp on a relay', 'AC fan thermostat (SSR)', 'AC-coil relay (no Arduino)'] },
+  { name: 'Mains (AC)', examples: ['AC lamp on a relay', 'AC light dimmer (TRIAC)', 'AC fan thermostat (SSR)', 'AC-coil relay (no Arduino)'] },
   { name: 'Transistors', examples: ['Transistor switch', 'Transistor fan'] },
   { name: 'Chips (555, 74HC595)', examples: ['Shift register (74HC595)', 'Shift register chaser', '555 blinker (no Arduino)'] },
   { name: 'Capacitors', examples: ['Capacitor fade (no Arduino)', '555 blinker (no Arduino)'] },

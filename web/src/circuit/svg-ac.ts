@@ -283,6 +283,39 @@ export class AcDcElement extends SvgPart {
   }
 }
 
+
+/** TRIAC dimmer module: logic pins on the left, mains terminals on the right. */
+export class AcDimmerElement extends SvgPart {
+  set active(on: boolean) {
+    this.querySelector('.led')?.setAttribute('fill', on ? '#ff3b30' : '#5b1a1a');
+  }
+  protected draw(): Drawing {
+    const w = 124;
+    const h = 90;
+    const left = ['GATE', 'ZC', 'GND', 'VCC'].map((name, i) => ({ name, x: 3, y: 45 + (i - 1.5) * P }));
+    const right = ['L', 'N', 'OUT-L', 'OUT-N'].map((name, i) => ({ name, x: w - 9, y: 45 + (i - 1.5) * 2 * P }));
+    const label = (x: number, y: number, text: string, color = '#fff') =>
+      `<text x="${x}" y="${y + 2}" font-size="5.6" font-weight="700" fill="${color}">${text}</text>`;
+    return {
+      w,
+      h,
+      pins: [...left, ...right],
+      svg: `<rect x="6" y="2" width="${w - 7}" height="${h - 4}" rx="3" fill="#1d6b45" stroke="#0f4a2e"/>
+        ${left.map((p) => `<rect x="0" y="${p.y - 1.7}" width="9" height="3.4" fill="#d4af37"/>${label(11, p.y, p.name)}`).join('')}
+        <rect x="35" y="8" width="38" height="25" rx="1.5" fill="#9aa3a9" stroke="#6d767c"/>
+        ${[0, 1, 2, 3, 4].map((i) => `<line x1="${39 + i * 7.5}" y1="10" x2="${39 + i * 7.5}" y2="31" stroke="#6d767c" stroke-width="1.6"/>`).join('')}
+        <rect x="42" y="33" width="24" height="17" rx="1" fill="#22272a"/><text x="54" y="43.5" font-size="5" text-anchor="middle" fill="#cfd8dc">BTA08</text>
+        <rect x="37" y="58" width="14" height="10" rx="1" fill="#22272a"/><rect x="57" y="58" width="14" height="10" rx="1" fill="#22272a"/>
+        <text x="50" y="79.5" font-size="5.4" font-weight="700" text-anchor="middle" fill="#fff">AC DIMMER 8 A</text>
+        <circle class="led" cx="17" cy="14" r="2.3" fill="#5b1a1a"/>
+        <rect x="${w - 18}" y="6" width="17" height="${h - 12}" rx="1.5" fill="#2f7d32"/>
+        ${right.map((p, i) => terminal(p.x, p.y, '', i % 2 ? NEUTRAL : LINE, 0, 0)).join('')}
+        <text x="${w - 22}" y="${right[0].y + 2.4}" font-size="6.5" font-weight="700" text-anchor="end" fill="#ffc9a8">L</text><text x="${w - 22}" y="${right[1].y + 2.4}" font-size="6.5" font-weight="700" text-anchor="end" fill="#bcdcff">N</text>
+        <text x="${w - 22}" y="${right[2].y + 2.4}" font-size="5.4" font-weight="700" text-anchor="end" fill="#ffc9a8">OUT L</text><text x="${w - 22}" y="${right[3].y + 2.4}" font-size="5.4" font-weight="700" text-anchor="end" fill="#bcdcff">OUT N</text>`,
+    };
+  }
+}
+define('sim-ac-dimmer', AcDimmerElement);
 define('sim-ac-outlet', AcOutletElement);
 define('sim-ac-lamp', AcLampElement);
 define('sim-ac-heater', AcHeaterElement);

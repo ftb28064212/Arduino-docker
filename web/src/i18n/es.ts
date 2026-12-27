@@ -722,4 +722,13 @@ export const es: Record<string, string> = {
   "A temperature sensor runs a mains fan through an AC solid-state relay, straight from an Arduino pin.": "Un sensor de temperatura acciona un ventilador de red con un relé de estado sólido de CA, directamente desde un pin de Arduino.",
   "AC-coil relay (no Arduino)": "Relé con bobina de CA (sin Arduino)",
   "A mains switch works a relay with an AC coil, which swaps power between two bulbs.": "Un interruptor de red acciona un relé con bobina de CA, que alterna entre dos bombillas.",
+  "TRIAC dimmer module": "Módulo dimmer TRIAC",
+  "Dims a bulb or slows a fan motor by switching on part-way through each half cycle of the mains (phase control). ZC goes HIGH at every zero crossing; wait, then pulse GATE HIGH: the longer the wait, the dimmer the lamp. It needs this timing, so analogWrite() only makes the lamp flicker. Up to 8 A.": "Atenúa una bombilla o frena un motor con ventilador encendiéndose a mitad de cada semiciclo de la red (control de fase). ZC pasa a HIGH en cada paso por cero; espera y luego da un pulso HIGH en GATE: cuanto más larga la espera, más tenue la lámpara. Necesita esta sincronización, así que analogWrite() solo hace parpadear la lámpara. Hasta 8 A.",
+  "Trigger: HIGH fires the triac": "Disparo: HIGH activa el triac",
+  "Zero-crossing output": "Salida de paso por cero",
+  "To the load: dimmed live": "A la carga: fase atenuada",
+  "To the load: neutral": "A la carga: neutro",
+  "{i} through the triac (max {max}).": "{i} por el triac (máx. {max}).",
+  "AC light dimmer (TRIAC)": "Atenuador de luz de CA (TRIAC)",
+  "A knob dims a mains light bulb with a TRIAC dimmer module, timed from its zero-crossing signal.": "Un mando atenúa una bombilla de red con un módulo dimmer TRIAC, sincronizado con su señal de paso por cero.",
 };

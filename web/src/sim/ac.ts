@@ -29,6 +29,8 @@ export class RmsMeter {
   power = 0;
   /** Measured frequency in Hz, 0 on DC */
   freq = 0;
+  /** Whether part of each cycle is cut away, as a dimmer does */
+  chopped = false;
   /** Whether a whole window has been measured */
   ready = false;
   private v = 0;
@@ -39,6 +41,7 @@ export class RmsMeter {
   private ii = 0;
   private vi = 0;
   private sum = 0;
+  private dead = 0;
   private armed = false;
   private crossings = 0;
   private first = 0;
@@ -70,14 +73,16 @@ export class RmsMeter {
     this.ii += this.i * this.i * dt;
     this.vi += this.v * this.i * dt;
     this.sum += this.v * dt;
+    if (Math.abs(this.v) < 1) this.dead += dt;
     const span = t - this.start;
     if (span < RmsMeter.WINDOW - 1e-9) return false;
     this.vrms = Math.sqrt(this.vv / span);
     this.irms = Math.sqrt(this.ii / span);
     this.power = this.vi / span;
     this.mean = this.sum / span;
+    this.chopped = this.crossings > 1 && this.dead > span * 0.08; // a 24 V sine spends 2% below 1 V
     this.freq = this.crossings > 1 ? (this.crossings - 1) / (this.latest - this.first) : 0;
-    this.vv = this.ii = this.vi = this.sum = this.crossings = 0;
+    this.vv = this.ii = this.vi = this.sum = this.dead = this.crossings = 0;
     this.start = t;
     this.ready = true;
     return true;
@@ -245,7 +250,7 @@ const thermalModel =
         el.glow = { level: burnt ? 0 : Math.min(1.15, Math.max(0, (x - dark) / (1 - dark))), burnt };
         model.warning = burnt
           ? tr('Burned out: it is made for {rated} V.', { rated })
-          : meter.vrms > 5 && meter.vrms < rated * 0.7
+          : meter.vrms > 5 && meter.vrms < rated * 0.7 && !meter.chopped
             ? tr('Only {v} V: this part is made for {rated} V.', { v: meter.vrms.toFixed(0), rated })
             : undefined;
       },
@@ -320,7 +325,7 @@ export const acMotorModel: ModelFactory = (el, part, ctx) => {
           : tr('Burned out: it is made for {rated} V.', { rated })
         : dc
           ? tr("An AC motor doesn't turn on DC: it only heats up.")
-          : meter.vrms > 5 && u < 0.7
+          : meter.vrms > 5 && u < 0.7 && !meter.chopped
             ? tr('Only {v} V: this part is made for {rated} V.', { v: meter.vrms.toFixed(0), rated })
             : undefined;
     },
@@ -476,6 +481,73 @@ export const acSsrModel: ModelFactory = (el, part, ctx) => {
           : meter.irms > 25
             ? tr('{i} through the relay contacts (max {max}).', { i: amps(meter.irms), max: '25 A' })
             : undefined;
+    },
+    dispose() {
+      el.active = false;
+    },
+  };
+  return model;
+};
+
+/**
+ * TRIAC dimmer module (phase control). ZC goes HIGH for a moment around every
+ * zero crossing of the mains. A HIGH on GATE fires the triac, which then
+ * conducts until the current crosses zero: the later in each half cycle it
+ * fires, the less power the load gets.
+ */
+export const acDimmerModel: ModelFactory = (el, part, ctx) => {
+  const vcc = ctx.node('VCC');
+  const gnd = ctx.node('GND');
+  const gate = ctx.node('GATE');
+  const zc = ctx.node('ZC');
+  const l = ctx.node('L');
+  const n = ctx.node('N');
+  const outL = ctx.node('OUT-L');
+  const outN = ctx.node('OUT-N');
+  const G_ON = 1 / 0.05;
+  const HOLD = 0.005; // holding current
+  const ZERO = 12; // the detector's optocoupler lights above this voltage
+  const MAX = 8;
+  const meter = new RmsMeter();
+  let sensed = false; // mains voltage is away from zero
+  let fired = false; // the gate's optocoupler is lit
+  let on = false;
+  let lastI = 0;
+  const model: SimModel = {
+    stamp(s) {
+      s.conductance(gate, gnd, 1 / 1000);
+      s.conductance(zc, vcc, 1 / 10000); // pull-up
+      if (sensed) s.conductance(zc, gnd, 1 / 50);
+      s.conductance(l, n, 1 / 100e3);
+      s.conductance(n, outN, G_CONTACT);
+      if (on) s.conductance(l, outL, G_ON);
+    },
+    check(v) {
+      const lit = Math.abs(v[l] - v[n]) > ZERO;
+      const changed = lit !== sensed;
+      sensed = lit;
+      fired = v[gate] - v[gnd] > 2;
+      const across = v[l] - v[outL];
+      const i = across * G_ON;
+      if (on && !fired && (Math.abs(i) < HOLD || i * lastI < 0)) {
+        on = false;
+        return true;
+      }
+      if (!on && fired && Math.abs(across) > 1.5) {
+        on = true;
+        return true;
+      }
+      return changed;
+    },
+    update(v, t) {
+      lastI = on ? (v[l] - v[outL]) * G_ON : 0;
+      meter.set(v[outL] - v[outN], lastI, t);
+    },
+    readings: () => meter.readings(),
+    frame(t) {
+      meter.advance(t);
+      el.active = meter.irms > 0.001;
+      model.warning = meter.irms > MAX ? tr('{i} through the triac (max {max}).', { i: amps(meter.irms), max: `${MAX} A` }) : undefined;
     },
     dispose() {
       el.active = false;

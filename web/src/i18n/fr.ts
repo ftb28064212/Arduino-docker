@@ -722,4 +722,13 @@ export const fr: Record<string, string> = {
   "A temperature sensor runs a mains fan through an AC solid-state relay, straight from an Arduino pin.": "Un capteur de température commande un ventilateur secteur par un relais statique CA, directement depuis une broche d'Arduino.",
   "AC-coil relay (no Arduino)": "Relais à bobine CA (sans Arduino)",
   "A mains switch works a relay with an AC coil, which swaps power between two bulbs.": "Un interrupteur secteur actionne un relais à bobine CA, qui alterne entre deux ampoules.",
+  "TRIAC dimmer module": "Module gradateur à TRIAC",
+  "Dims a bulb or slows a fan motor by switching on part-way through each half cycle of the mains (phase control). ZC goes HIGH at every zero crossing; wait, then pulse GATE HIGH: the longer the wait, the dimmer the lamp. It needs this timing, so analogWrite() only makes the lamp flicker. Up to 8 A.": "Atténue une ampoule ou ralentit un moteur de ventilateur en s'allumant au cours de chaque demi-période du secteur (commande de phase). ZC passe à HIGH à chaque passage par zéro ; attendez, puis envoyez une impulsion HIGH sur GATE : plus l'attente est longue, plus la lampe est faible. Cette synchronisation est nécessaire : analogWrite() ne fait que faire clignoter la lampe. Jusqu'à 8 A.",
+  "Trigger: HIGH fires the triac": "Déclenchement : HIGH amorce le triac",
+  "Zero-crossing output": "Sortie de passage par zéro",
+  "To the load: dimmed live": "Vers la charge : phase atténuée",
+  "To the load: neutral": "Vers la charge : neutre",
+  "{i} through the triac (max {max}).": "{i} dans le triac (max {max}).",
+  "AC light dimmer (TRIAC)": "Variateur de lumière secteur (TRIAC)",
+  "A knob dims a mains light bulb with a TRIAC dimmer module, timed from its zero-crossing signal.": "Un bouton rotatif atténue une ampoule secteur avec un module gradateur à TRIAC, synchronisé sur son signal de passage par zéro.",
 };

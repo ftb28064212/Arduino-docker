@@ -30,7 +30,7 @@ import { boardModel, type BoardSpec } from '../sim/board';
 import { atmega328Pins, attiny84Pins, attiny85Pins } from '../sim/mcu';
 import './svg-parts';
 import './svg-ac';
-import { AC_DC, AC_MOTORS, acDcModel, acHeaterModel, acLampModel, acMotorModel, acRelayModel, acSourceModel, acSsrModel, MAINS, rockerSwitchModel } from '../sim/ac';
+import { AC_DC, AC_MOTORS, acDcModel, acDimmerModel, acHeaterModel, acLampModel, acMotorModel, acRelayModel, acSourceModel, acSsrModel, MAINS, rockerSwitchModel } from '../sim/ac';
 import {
   batteryModel,
   BJTS,
@@ -1194,6 +1194,21 @@ const AC_PARTS: PartDef[] = [
     pinLabels: { L1: 'Load terminal 1', L2: 'Load terminal 2', 'IN+': 'Control +', 'IN-': 'Control −' },
     model: acSsrModel,
     isolated: [['IN+', 'IN-'], ['L1', 'L2']],
+    meter: RMS_METER,
+  },
+  {
+    type: 'ac-dimmer',
+    label: 'TRIAC dimmer module',
+    category: 'Mains (AC)',
+    tag: 'sim-ac-dimmer',
+    description:
+      'Dims a bulb or slows a fan motor by switching on part-way through each half cycle of the mains (phase control). ZC goes HIGH at every zero crossing; wait, then pulse GATE HIGH: the longer the wait, the dimmer the lamp. It needs this timing, so analogWrite() only makes the lamp flicker. Up to 8 A.',
+    defaults: {},
+    apply: setProps,
+    pinLabels: { VCC: '+5V', GND: 'GND', GATE: 'Trigger: HIGH fires the triac', ZC: 'Zero-crossing output', ...LINE_LABELS, 'OUT-L': 'To the load: dimmed live', 'OUT-N': 'To the load: neutral' },
+    signals: ['GATE', 'ZC'],
+    model: acDimmerModel,
+    isolated: [['VCC', 'GND', 'GATE', 'ZC'], ['L', 'N', 'OUT-L', 'OUT-N']],
     meter: RMS_METER,
   },
   {
